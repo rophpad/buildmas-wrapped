@@ -1,0 +1,274 @@
+import type { BackgroundPattern, ColorValue, FontKey, FontValue, WrapType } from "./types";
+
+export type Swatch = {
+  bg: string;
+  ink: string;
+  accent: string;
+  accentInk: string;
+  card: string;
+  cardInk: string;
+};
+
+export type Theme = {
+  id: string;
+  name: string;
+  /** One line shown in the theme picker. */
+  hint: string;
+  /** "chat" draws message bubbles, a chat header and an input bar (the WhatsApp style). */
+  look: "flat" | "chat";
+  fonts: { display: FontKey; body: FontKey };
+  /** Headlines in capitals. */
+  uppercase: boolean;
+  /** Slides cycle through these color sets. */
+  swatches: Swatch[];
+  /** Extra colors for charts and the color picker. */
+  palette: [string, string, string, string];
+  pattern: BackgroundPattern;
+  stickers: string[];
+};
+
+const sw = (bg: string, ink: string, accent: string, accentInk: string, card: string, cardInk: string): Swatch => ({ bg, ink, accent, accentInk, card, cardInk });
+
+export const THEMES: Theme[] = [
+  {
+    id: "whatsapp",
+    name: "WhatsApp",
+    hint: "Bulles, coches bleues, fond de discussion",
+    look: "chat",
+    fonts: { display: "outfit", body: "inter" },
+    uppercase: false,
+    swatches: [
+      sw("#EFEAE2", "#111B21", "#D9FDD3", "#111B21", "#FFFFFF", "#111B21"),
+      sw("#25D366", "#0A2E1D", "#D9FDD3", "#111B21", "#FFFFFF", "#111B21"),
+      sw("#0B141A", "#E9EDEF", "#005C4B", "#E9EDEF", "#202C33", "#E9EDEF"),
+      sw("#075E54", "#FFFFFF", "#D9FDD3", "#111B21", "#FFFFFF", "#111B21"),
+    ],
+    palette: ["#25D366", "#53BDEB", "#FFD279", "#FF7A90"],
+    pattern: "chat",
+    stickers: ["ticks", "bubble", "heart", "emoji:😂", "emoji:🙏", "emoji:🎙️"],
+  },
+  {
+    id: "studio",
+    name: "Studio",
+    hint: "Formes rondes, rose et citron vert",
+    look: "flat",
+    fonts: { display: "outfit", body: "outfit" },
+    uppercase: false,
+    swatches: [
+      sw("#C72C98", "#FFFFFF", "#FF9BE9", "#5B1049", "#FF9BE9", "#5B1049"),
+      sw("#B9E501", "#0B5A3A", "#F2F2E7", "#0E9F5F", "#F2F2E7", "#0E9F5F"),
+      sw("#8E3FB5", "#FFFFFF", "#FF9BE9", "#4A1466", "#FF9BE9", "#4A1466"),
+      sw("#F4F0E6", "#351447", "#C72C98", "#FFFFFF", "#FFFFFF", "#351447"),
+    ],
+    palette: ["#FF9BE9", "#B9E501", "#0E9F5F", "#D494FF"],
+    pattern: "waves",
+    stickers: ["flower", "eyes", "heart", "sparkle", "squiggle", "star"],
+  },
+  {
+    id: "vitrine",
+    name: "Vitrine",
+    hint: "Noir, blanc, gros chiffres",
+    look: "flat",
+    fonts: { display: "unbounded", body: "inter" },
+    uppercase: true,
+    swatches: [
+      sw("#0B0B0B", "#FFFFFF", "#23C16B", "#0B0B0B", "#1E1E1E", "#FFFFFF"),
+      sw("#FFFFFF", "#0B0B0B", "#0B0B0B", "#FFFFFF", "#F0F0F0", "#0B0B0B"),
+      sw("#FF6A3D", "#0B0B0B", "#0B0B0B", "#FFFFFF", "#FFFFFF", "#0B0B0B"),
+      sw("#A78BFA", "#0B0B0B", "#0B0B0B", "#FFFFFF", "#FFFFFF", "#0B0B0B"),
+      sw("#1E7BFF", "#0B0B0B", "#FFFFFF", "#0B0B0B", "#FFFFFF", "#0B0B0B"),
+    ],
+    palette: ["#23C16B", "#FF6A3D", "#A78BFA", "#1E7BFF"],
+    pattern: "none",
+    stickers: ["eyes", "star", "bolt", "sparkle", "burst", "heart"],
+  },
+  {
+    id: "album",
+    name: "Album",
+    hint: "Pastels, photos encadrées, étiquettes",
+    look: "flat",
+    fonts: { display: "anton", body: "outfit" },
+    uppercase: true,
+    swatches: [
+      sw("#FFD3E4", "#1A1A1A", "#1A1A1A", "#FFD3E4", "#FFF8EE", "#1A1A1A"),
+      sw("#B9F2C8", "#1A1A1A", "#FF5C39", "#FFFFFF", "#FFF8EE", "#1A1A1A"),
+      sw("#FFE27A", "#1A1A1A", "#7C5CFF", "#FFFFFF", "#FFF8EE", "#1A1A1A"),
+      sw("#C9B8FF", "#1A1A1A", "#1A1A1A", "#C9B8FF", "#FFF8EE", "#1A1A1A"),
+      sw("#FF6B4A", "#1A1A1A", "#FFF8EE", "#1A1A1A", "#FFF8EE", "#1A1A1A"),
+    ],
+    palette: ["#FF6B4A", "#7C5CFF", "#22B573", "#FFC93C"],
+    pattern: "none",
+    stickers: ["heart", "flower", "star", "eyes", "sparkle", "squiggle"],
+  },
+  {
+    id: "communaute",
+    name: "Communauté",
+    hint: "Couleurs franches, lettres rondes",
+    look: "flat",
+    fonts: { display: "fredoka", body: "fredoka" },
+    uppercase: false,
+    swatches: [
+      sw("#F47B20", "#FFFFFF", "#FFFFFF", "#D85C0A", "#FFFFFF", "#3B2A1A"),
+      sw("#F283B6", "#FFFFFF", "#F4581F", "#FFFFFF", "#FFFFFF", "#4A1531"),
+      sw("#3F9B56", "#FFFFFF", "#FFD23F", "#1E4D2B", "#FFFFFF", "#1E4D2B"),
+      sw("#3B6FE0", "#FFFFFF", "#FFD23F", "#1B2F66", "#FFFFFF", "#1B2F66"),
+      sw("#FFD23F", "#3B2A1A", "#F47B20", "#FFFFFF", "#FFFFFF", "#3B2A1A"),
+    ],
+    palette: ["#F47B20", "#FFD23F", "#3F9B56", "#3B6FE0"],
+    pattern: "blobs",
+    stickers: ["eyes", "bubble", "bolt", "flower", "heart", "star"],
+  },
+  {
+    id: "pop",
+    name: "Pop",
+    hint: "Violet, jaune, orange, menthe",
+    look: "flat",
+    fonts: { display: "outfit", body: "outfit" },
+    uppercase: false,
+    swatches: [
+      sw("#A55EFF", "#14061F", "#14061F", "#FFFFFF", "#FFFFFF", "#14061F"),
+      sw("#F4F046", "#14061F", "#14061F", "#F4F046", "#FFFFFF", "#14061F"),
+      sw("#FF5A1F", "#14061F", "#14061F", "#FFFFFF", "#FFF4EC", "#14061F"),
+      sw("#3DDC97", "#14061F", "#14061F", "#FFFFFF", "#FFFFFF", "#14061F"),
+    ],
+    palette: ["#A55EFF", "#F4F046", "#FF5A1F", "#3DDC97"],
+    pattern: "none",
+    stickers: ["star", "sparkle", "heart", "eyes", "burst", "squiggle"],
+  },
+  {
+    id: "noel",
+    name: "Noël",
+    hint: "Rouge, vert sapin, flocons",
+    look: "flat",
+    fonts: { display: "outfit", body: "outfit" },
+    uppercase: false,
+    swatches: [
+      sw("#D7262E", "#FFF6E5", "#FFF6E5", "#D7262E", "#FFF6E5", "#2B0A0A"),
+      sw("#1E7F4E", "#FFF6E5", "#FFC93C", "#2B0A0A", "#FFF6E5", "#2B0A0A"),
+      sw("#FFF6E5", "#2B0A0A", "#D7262E", "#FFF6E5", "#FFFFFF", "#2B0A0A"),
+    ],
+    palette: ["#D7262E", "#1E7F4E", "#FFC93C", "#FFF6E5"],
+    pattern: "snow",
+    stickers: ["emoji:🎄", "emoji:🎁", "star", "sparkle", "emoji:⛄", "heart"],
+  },
+  {
+    id: "nuit",
+    name: "Nuit",
+    hint: "Fonds sombres, néons",
+    look: "flat",
+    fonts: { display: "unbounded", body: "inter" },
+    uppercase: true,
+    swatches: [
+      sw("#0F1033", "#FFFFFF", "#FF4FB8", "#0F1033", "#1E2160", "#FFFFFF"),
+      sw("#1B0B3A", "#FFFFFF", "#47E5FF", "#1B0B3A", "#2E1663", "#FFFFFF"),
+      sw("#061A2E", "#FFFFFF", "#D6FF3C", "#061A2E", "#0F3050", "#FFFFFF"),
+    ],
+    palette: ["#FF4FB8", "#47E5FF", "#D6FF3C", "#9B7BFF"],
+    pattern: "grid",
+    stickers: ["emoji:🌙", "star", "sparkle", "emoji:🪩", "burst", "heart"],
+  },
+  {
+    id: "luxe",
+    name: "Luxe",
+    hint: "Noir et or, lettres à empattements",
+    look: "flat",
+    fonts: { display: "playfair", body: "inter" },
+    uppercase: false,
+    swatches: [
+      sw("#0B0B0B", "#E8C872", "#E8C872", "#0B0B0B", "#1A1A1A", "#E8C872"),
+      sw("#141210", "#F5EBD3", "#E8C872", "#141210", "#221E19", "#F5EBD3"),
+    ],
+    palette: ["#E8C872", "#F5EBD3", "#A88A3D", "#5C4A1E"],
+    pattern: "rays",
+    stickers: ["sparkle", "star", "emoji:🥂", "emoji:✨", "heart", "burst"],
+  },
+];
+
+/** Each kind of wrap starts in the style that matches where its data comes from. */
+export const THEME_FOR_TYPE: Record<WrapType, string> = {
+  couple: "whatsapp",
+  group: "whatsapp",
+  custom: "studio",
+  business: "vitrine",
+  couple_manual: "album",
+  organisation: "communaute",
+  solo: "pop",
+};
+
+export const DEFAULT_THEME_ID = "whatsapp";
+
+export function getTheme(id: string) {
+  return THEMES.find((t) => t.id === id) ?? THEMES[0];
+}
+
+export function swatchFor(theme: Theme, index: number) {
+  return theme.swatches[((index % theme.swatches.length) + theme.swatches.length) % theme.swatches.length];
+}
+
+export function resolveColor(value: ColorValue | null | undefined, theme: Theme, swatchIndex: number): string {
+  if (!value) return "transparent";
+  if (!value.startsWith("$")) return value;
+  const swatch = swatchFor(theme, swatchIndex);
+  switch (value) {
+    case "$bg":
+      return swatch.bg;
+    case "$ink":
+      return swatch.ink;
+    case "$accent":
+      return swatch.accent;
+    case "$accentInk":
+      return swatch.accentInk;
+    case "$card":
+      return swatch.card;
+    case "$cardInk":
+      return swatch.cardInk;
+    case "$c1":
+      return theme.palette[0];
+    case "$c2":
+      return theme.palette[1];
+    case "$c3":
+      return theme.palette[2];
+    case "$c4":
+      return theme.palette[3];
+    default:
+      return swatch.ink;
+  }
+}
+
+/** `heavy` is the weight used for headlines, `regular` for running text. */
+export const FONTS: Record<FontKey, { label: string; cssVar: string; fallback: string; heavy: string; regular: string }> = {
+  outfit: { label: "Outfit", cssVar: "--font-outfit", fallback: "system-ui, sans-serif", heavy: "800", regular: "500" },
+  unbounded: { label: "Unbounded", cssVar: "--font-unbounded", fallback: "Arial Black, sans-serif", heavy: "900", regular: "500" },
+  fredoka: { label: "Fredoka", cssVar: "--font-fredoka", fallback: "system-ui, sans-serif", heavy: "700", regular: "500" },
+  inter: { label: "Inter", cssVar: "--font-inter", fallback: "system-ui, sans-serif", heavy: "800", regular: "500" },
+  bricolage: { label: "Bricolage", cssVar: "--font-bricolage", fallback: "system-ui, sans-serif", heavy: "800", regular: "500" },
+  anton: { label: "Anton", cssVar: "--font-anton", fallback: "Impact, sans-serif", heavy: "400", regular: "400" },
+  archivo: { label: "Archivo Black", cssVar: "--font-archivo", fallback: "Arial Black, sans-serif", heavy: "400", regular: "400" },
+  caveat: { label: "Caveat", cssVar: "--font-caveat", fallback: "cursive", heavy: "700", regular: "500" },
+  playfair: { label: "Playfair", cssVar: "--font-playfair", fallback: "Georgia, serif", heavy: "900", regular: "700" },
+};
+
+export function resolveFont(value: FontValue, theme: Theme): FontKey {
+  if (value === "$display") return theme.fonts.display;
+  if (value === "$body") return theme.fonts.body;
+  return value;
+}
+
+export const COLOR_TOKENS: { token: string; label: string }[] = [
+  { token: "$ink", label: "Encre" },
+  { token: "$bg", label: "Fond" },
+  { token: "$accent", label: "Accent" },
+  { token: "$accentInk", label: "Sur accent" },
+  { token: "$card", label: "Carte" },
+  { token: "$c1", label: "Couleur 1" },
+  { token: "$c2", label: "Couleur 2" },
+  { token: "$c3", label: "Couleur 3" },
+  { token: "$c4", label: "Couleur 4" },
+];
+
+/** Weight of a text: headlines are heavy, running text regular, unless the element says otherwise. */
+export function resolveWeight(value: FontValue, theme: Theme, weight?: "normal" | "bold") {
+  const font = FONTS[resolveFont(value, theme)];
+  if (weight) return weight === "bold" ? font.heavy : font.regular;
+  return value === "$body" ? font.regular : font.heavy;
+}

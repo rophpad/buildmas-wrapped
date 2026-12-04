@@ -1,0 +1,359 @@
+/**
+ * WhatsApp chat export parser. Runs in the browser (in a Web Worker): the raw
+ * chat never leaves the device. Supports Android and iPhone exports, in French
+ * and English, 24 h and 12 h clocks.
+ *
+ * Timestamps are stored as "wall clock as UTC": Date.UTC(y, m, d, h, min, s).
+ * Read them back with getUTC*() to get the time shown in the chat.
+ */
+
+export type MessageKind =
+  | "text"
+  | "media" // Android "<Médias omis>": type unknown
+  | "photo"
+  | "video"
+  | "voice"
+  | "sticker"
+  | "gif"
+  | "document"
+  | "location"
+  | "contact"
+  | "deleted";
+
+export type GroupEventKind = "joined" | "left" | "subject" | "created" | "icon";
+
+export type ParsedMessage = {
+  /** Wall-clock time as a UTC epoch (see top of file). */
+  t: number;
+  /** Index into ParsedChat.senders. */
+  s: number;
+  kind: MessageKind;
+  /** Message text, only for kind "text" (needed for words, emojis, love counter). */
+  text: string;
+};
+
+export type GroupEvent = { t: number; kind: GroupEventKind; actor?: string; target?: string };
+
+export type DateOrder = "DMY" | "MDY" | "YMD";
+
+export type ParsedChat = {
+  senders: string[];
+  messages: ParsedMessage[];
+  events: GroupEvent[];
+  format: {
+    platform: "android" | "ios";
+    dateOrder: DateOrder;
+    /** True when no day value above 12 was found: the user should confirm. */
+    ambiguous: boolean;
+    clock: "24h" | "12h";
+  };
+  /** A sample raw date from the file, to ask the user when the order is ambiguous. */
+  sampleDate: string;
+  firstAt: number | null;
+  lastAt: number | null;
+};
+
+export class ParseError extends Error {
+  constructor(
+    readonly code: "empty" | "not_whatsapp",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ParseError";
+  }
+}
+
+// Invisible characters WhatsApp adds (LRM, RLM, isolates, BOM…).
+const INVISIBLE = /[‎‏‪-‮⁦-⁩﻿]/g;
+const ODD_SPACES = /[   ]/g;
+
+// "12/03/2026 21:47 - Marie: Bonsoir" (also "12/03/2026, 21:47", "3/12/26, 9:47 PM", "12.03.26 à 21:47")
+const ANDROID_LINE =
+  /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(?:à\s+|at\s+)?(\d{1,2})[:h.](\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?\s+[-–]\s+(.*)$/i;
+// "[12/03/2026 21:47:05] Marie: Bonsoir" or "[3/12/26, 9:47:05 PM] Marie: Hi"
+const IOS_LINE =
+  /^\[(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(?:à\s+)?(\d{1,2})[:h.](\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?\]\s+(.*)$/i;
+
+type RawLine = {
+  a: number;
+  b: number;
+  c: number;
+  h: number;
+  min: number;
+  sec: number;
+  ampm: string | undefined;
+  rest: string;
+  hadMarker: boolean;
+  raw: string;
+};
+
+const SYSTEM_PATTERNS: { kind: GroupEventKind | "ignore"; re: RegExp }[] = [
+  { kind: "ignore", re: /chiffr[ée]s de bout en bout|end-to-end encrypted/i },
+  { kind: "ignore", re: /code de sécurité|security code (with|changed)/i },
+  { kind: "ignore", re: /messages éphémères|disappearing messages/i },
+  { kind: "ignore", re: /(a|as|have|has) (changé|changed) (de numéro|son numéro|their phone number|to)/i },
+  { kind: "ignore", re: /(êtes|est) (maintenant )?administrat|now an admin|no longer an admin|n['’]est plus administrat/i },
+  { kind: "ignore", re: /a modifié les paramètres|changed (this group's|the group) settings|changed the settings/i },
+  { kind: "ignore", re: /a épinglé|pinned a message/i },
+  { kind: "created", re: /^(.+?) (a créé (le )?groupe|created group|created this group)/i },
+  { kind: "created", re: /^(Vous avez créé|You created) (le )?groupe/i },
+  { kind: "subject", re: /^(.+?) (a changé l['’]objet|a modifié l['’]objet|a changé le nom du groupe|a modifié le nom du groupe|changed the subject|changed the group name|changed this group's subject)/i },
+  { kind: "icon", re: /^(.+?) (a changé l['’]icône|a modifié l['’]icône|a changé la photo du groupe|changed this group's icon|changed the group icon|deleted this group's icon|a supprimé l['’]icône)/i },
+  { kind: "joined", re: /^(.+?) (a ajouté|added) (.+)$/i },
+  { kind: "joined", re: /^(.+?) (a rejoint|s['’]est joint|joined)( (le groupe|en utilisant|using).*)?$/i },
+  { kind: "left", re: /^(.+?) (est parti|est partie|a quitté|left)\s*$/i },
+  { kind: "left", re: /^(.+?) (a retiré|removed) (.+)$/i },
+];
+
+const MEDIA_MARKERS: { kind: MessageKind; re: RegExp }[] = [
+  { kind: "deleted", re: /^(ce message a été supprimé|vous avez supprimé ce message|this message was deleted|you deleted this message|message supprimé)\.?$/i },
+  { kind: "media", re: /^<?\s*(médias? omis|media omitted|fichier multimédia omis)\s*>?$/i },
+  { kind: "photo", re: /^(image|photo) (absente|omise?|omitted)$/i },
+  { kind: "video", re: /^(vidéo|video) (absente|omise?|omitted)$/i },
+  { kind: "voice", re: /^(audio|message vocal|voice message) (absent|omis|omitted)$/i },
+  { kind: "voice", re: /^(message vocal|voice message)$/i },
+  { kind: "sticker", re: /^(sticker|autocollant) (absent|omis|omitted)$/i },
+  { kind: "gif", re: /^gif (absent|omis|retiré|omitted)$/i },
+  { kind: "document", re: /^(document|fichier) (absent|omis|omitted)$/i },
+  { kind: "document", re: /\.(pdf|docx?|xlsx?|pptx?|zip) • \d+ pages?/i },
+  { kind: "contact", re: /^(fiche contact|carte de contact|contact card) (absente|omise?|omitted)$/i },
+  { kind: "contact", re: /\.vcf( \(fichier joint\)| \(file attached\))?$/i },
+  { kind: "location", re: /^(localisation|position|location|live location)\s*:?\s*(https?:\/\/\S+)?$/i },
+  { kind: "location", re: /^(localisation en direct partagée|live location shared)/i },
+];
+
+const ATTACHED = /^<(?:pièce jointe|attached)\s*:\s*([^>]+)>$/i;
+const ANDROID_ATTACHED = /^(\S+\.(jpe?g|png|webp|heic|mp4|mov|3gp|opus|ogg|m4a|mp3|aac|webp|pdf|docx?|xlsx?|vcf))\s+\((fichier joint|file attached)\)/i;
+const EDITED = /\s*<(ce message a été modifié|this message was edited|message modifié)>\s*$/i;
+
+function attachedKind(name: string): MessageKind {
+  const n = name.toUpperCase();
+  if (n.includes("PHOTO") || /\.(JPE?G|PNG|HEIC)$/.test(n)) return "photo";
+  if (n.includes("VIDEO") || /\.(MP4|MOV|3GP)$/.test(n)) return "video";
+  if (n.includes("AUDIO") || n.includes("PTT") || /\.(OPUS|OGG|M4A|MP3|AAC)$/.test(n)) return "voice";
+  if (n.includes("STICKER") || /\.WEBP$/.test(n)) return "sticker";
+  if (n.includes("GIF")) return "gif";
+  if (/\.VCF$/.test(n)) return "contact";
+  return "document";
+}
+
+/** Classifies a message body: media markers, deletions, locations, or plain text. */
+export function classify(body: string): MessageKind {
+  const text = body.trim();
+  if (!text) return "text";
+  const attached = ATTACHED.exec(text) ?? ANDROID_ATTACHED.exec(text);
+  if (attached) return attachedKind(attached[1]);
+  for (const marker of MEDIA_MARKERS) {
+    if (marker.re.test(text)) return marker.kind;
+  }
+  return "text";
+}
+
+function matchLine(line: string): RawLine | null {
+  let m = IOS_LINE.exec(line);
+  let marker = false;
+  if (m) marker = true;
+  else m = ANDROID_LINE.exec(line);
+  if (!m) return null;
+  return {
+    a: Number(m[1]),
+    b: Number(m[2]),
+    c: Number(m[3]),
+    h: Number(m[4]),
+    min: Number(m[5]),
+    sec: m[6] ? Number(m[6]) : 0,
+    ampm: m[7],
+    rest: m[8],
+    hadMarker: marker,
+    raw: line,
+  };
+}
+
+function detectOrder(lines: RawLine[]): { order: DateOrder; ambiguous: boolean } {
+  let firstOver12 = false;
+  let secondOver12 = false;
+  let yearFirst = false;
+  let twelveHour = false;
+  for (const l of lines) {
+    if (l.a > 31) yearFirst = true;
+    if (l.a > 12 && l.a <= 31) firstOver12 = true;
+    if (l.b > 12) secondOver12 = true;
+    if (l.ampm) twelveHour = true;
+  }
+  if (yearFirst) return { order: "YMD", ambiguous: false };
+  if (firstOver12 && !secondOver12) return { order: "DMY", ambiguous: false };
+  if (secondOver12 && !firstOver12) return { order: "MDY", ambiguous: false };
+  // Nothing tells: 12-hour exports are usually US English (month first).
+  return { order: twelveHour ? "MDY" : "DMY", ambiguous: true };
+}
+
+function toTimestamp(l: RawLine, order: DateOrder): number | null {
+  let day: number;
+  let month: number;
+  let year: number;
+  if (order === "YMD") [year, month, day] = [l.a, l.b, l.c];
+  else if (order === "MDY") [month, day, year] = [l.a, l.b, l.c];
+  else [day, month, year] = [l.a, l.b, l.c];
+  if (year < 100) year += 2000;
+  let hour = l.h;
+  if (l.ampm) {
+    const pm = /p/i.test(l.ampm);
+    if (hour === 12) hour = pm ? 12 : 0;
+    else if (pm) hour += 12;
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || l.min > 59) return null;
+  return Date.UTC(year, month - 1, day, hour, l.min, l.sec);
+}
+
+const SENDER_SPLIT = /^(.{1,80}?):\s(.*)$/s;
+const SENDER_SPLIT_EMPTY = /^(.{1,80}?):$/;
+
+function cleanName(name: string) {
+  return name.replace(/^~\s*/, "").trim();
+}
+
+function systemEvent(text: string, t: number): GroupEvent | "ignore" | null {
+  for (const pattern of SYSTEM_PATTERNS) {
+    const m = pattern.re.exec(text);
+    if (!m) continue;
+    if (pattern.kind === "ignore") return "ignore";
+    const actor = m[1] ? cleanName(m[1]) : undefined;
+    const target = m[3] ? cleanName(m[3]) : undefined;
+    return { t, kind: pattern.kind, actor, target };
+  }
+  return null;
+}
+
+/**
+ * Parses the text of a WhatsApp export.
+ * @param forcedOrder lets the user settle an ambiguous day/month order.
+ */
+export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
+  const text = input.replace(INVISIBLE, "").replace(ODD_SPACES, " ").replace(/\r\n?/g, "\n");
+  const lines = text.split("\n");
+  if (!text.trim()) throw new ParseError("empty", "Le fichier est vide.");
+
+  // One regex pass over every line, reused below.
+  const matched = lines.map(matchLine);
+  const allMatched = matched.filter((m): m is RawLine => m !== null);
+  const sample = allMatched.slice(0, 2000);
+  const iosCount = sample.filter((m) => m.hadMarker).length;
+  if (sample.length === 0) {
+    throw new ParseError(
+      "not_whatsapp",
+      "Ce fichier ne ressemble pas à une discussion WhatsApp exportée.",
+    );
+  }
+  const detected = detectOrder(allMatched);
+  const order = forcedOrder ?? detected.order;
+  const platform = iosCount > sample.length / 2 ? "ios" : "android";
+
+  const senderIndex = new Map<string, number>();
+  const senders: string[] = [];
+  const messages: ParsedMessage[] = [];
+  const events: GroupEvent[] = [];
+
+  let current: { t: number; s: number; body: string } | null = null;
+  const flush = () => {
+    if (!current) return;
+    const body = current.body.replace(EDITED, "");
+    const kind = classify(body);
+    messages.push({ t: current.t, s: current.s, kind, text: kind === "text" ? body : "" });
+    current = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const m = matched[i];
+    const t = m ? toTimestamp(m, order) : null;
+    if (!m || t === null) {
+      // Continuation of a multi-line message.
+      if (current) current.body += "\n" + line;
+      continue;
+    }
+    flush();
+    const rest = m.rest;
+    const split = SENDER_SPLIT.exec(rest) ?? SENDER_SPLIT_EMPTY.exec(rest);
+    if (split) {
+      const name = cleanName(split[1]);
+      const body = split[2] ?? "";
+      // iPhone group exports write system lines as "Group name: X added Y".
+      const asSystem = systemEvent(body, t);
+      if (asSystem && platform === "ios" && !senderIndex.has(name) && looksLikeSystemBody(body)) {
+        if (asSystem !== "ignore") events.push(asSystem);
+        continue;
+      }
+      let index = senderIndex.get(name);
+      if (index === undefined) {
+        index = senders.length;
+        senders.push(name);
+        senderIndex.set(name, index);
+      }
+      current = { t, s: index, body };
+    } else {
+      const event = systemEvent(rest, t);
+      if (event && event !== "ignore") events.push(event);
+    }
+  }
+  flush();
+
+  // iPhone: the group-name "sender" of system lines can slip through once it is
+  // already known as a sender. Drop senders whose every message is a system line.
+  const pruned = pruneSystemSenders(senders, messages, events);
+
+  const firstAt = pruned.messages.length ? pruned.messages[0].t : null;
+  const lastAt = pruned.messages.length ? pruned.messages[pruned.messages.length - 1].t : null;
+  const sampleLine = sample.find((l) => l.a <= 12 && l.b <= 12) ?? sample[0];
+
+  return {
+    senders: pruned.senders,
+    messages: pruned.messages,
+    events,
+    format: {
+      platform,
+      dateOrder: order,
+      ambiguous: forcedOrder ? false : detected.ambiguous,
+      clock: sample.some((l) => l.ampm) ? "12h" : "24h",
+    },
+    sampleDate: `${sampleLine.a}/${sampleLine.b}/${sampleLine.c}`,
+    firstAt,
+    lastAt,
+  };
+}
+
+function looksLikeSystemBody(body: string) {
+  return !/[?!]$/.test(body.trim()) && body.length < 200;
+}
+
+function pruneSystemSenders(senders: string[], messages: ParsedMessage[], events: GroupEvent[]) {
+  const systemOnly = senders.map((_, i) => i).filter((i) => {
+    let count = 0;
+    for (const msg of messages) {
+      if (msg.s !== i) continue;
+      count++;
+      if (msg.kind !== "text" || !SYSTEM_PATTERNS.some((p) => p.re.test(msg.text))) return false;
+    }
+    return count > 0;
+  });
+  if (!systemOnly.length) return { senders, messages };
+
+  const drop = new Set(systemOnly);
+  const remap = new Map<number, number>();
+  const kept: string[] = [];
+  senders.forEach((name, i) => {
+    if (drop.has(i)) return;
+    remap.set(i, kept.length);
+    kept.push(name);
+  });
+  const keptMessages: ParsedMessage[] = [];
+  for (const msg of messages) {
+    if (drop.has(msg.s)) {
+      const event = systemEvent(msg.text, msg.t);
+      if (event && event !== "ignore") events.push(event);
+      continue;
+    }
+    keptMessages.push({ ...msg, s: remap.get(msg.s)! });
+  }
+  events.sort((a, b) => a.t - b.t);
+  return { senders: kept, messages: keptMessages };
+}

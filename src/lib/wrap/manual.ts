@@ -1,0 +1,665 @@
+import { dayName, formatNumber, MONTH_INITIALS } from "@/lib/format";
+import type { Counted } from "@/lib/stats/compute";
+import { big, body, card, chart, headline, hero, INNER, kicker, M, portrait, rows, slide, sticker, tag } from "./blocks";
+import { THEME_FOR_TYPE } from "./themes";
+import type { Element, Fact, Slide, TextElement, Wrap } from "./types";
+
+/*
+ * Wraps made from a form instead of a chat: "Sur mesure", "Mon entreprise",
+ * "Notre 2026" and "Mon organisation". Each has a form description (`FORMS`)
+ * and a builder that turns the answers into slides. Nothing here guesses or
+ * writes for the user: the slides only show what was typed.
+ */
+
+export type ManualKind = "custom" | "business" | "couple_manual" | "organisation";
+export type Row = Record<string, string>;
+export type FormValues = Record<string, string | Row[]>;
+
+type Column = { key: string; kind: "text" | "number" | "textarea" | "photo"; label: string; placeholder?: string };
+export type Field =
+  | { key: string; kind: "text" | "textarea" | "number" | "date" | "photo"; label: string; placeholder?: string; hint?: string; required?: boolean; maxLength?: number }
+  | { key: string; kind: "list"; label: string; hint?: string; columns: Column[]; max: number; addLabel: string; suggestions?: Row[] }
+  | { key: string; kind: "months"; label: string; hint?: string };
+export type FormSpec = {
+  kind: ManualKind;
+  title: string;
+  intro: string;
+  sections: { title: string; text?: string; fields: Field[] }[];
+  /** A filled example: shown on the home page, and behind "Voir un exemple". */
+  sample: FormValues;
+};
+
+const YEAR = 2026;
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const photoUrl = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=70`;
+
+/* ------------------------------------------------------------------ */
+/* Reading answers                                                      */
+/* ------------------------------------------------------------------ */
+
+function str(values: FormValues, key: string) {
+  const raw = values[key];
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function toNumber(raw: string | undefined) {
+  if (!raw?.trim()) return null;
+  const n = Number(raw.replace(/[\s  ]/g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** A number typed by the user, formatted; anything else is kept as typed. */
+function shown(raw: string) {
+  const n = toNumber(raw);
+  return n === null ? raw.trim() : formatNumber(n);
+}
+
+function list(values: FormValues, key: string, needs: string) {
+  const raw = values[key];
+  return Array.isArray(raw) ? raw.filter((row) => row[needs]?.trim()) : [];
+}
+
+/* ------------------------------------------------------------------ */
+/* Slide templates                                                      */
+/* ------------------------------------------------------------------ */
+
+const present = (elements: (Element | null | false | "" | undefined)[]) => elements.filter(Boolean) as Element[];
+
+function cover(kick: string, title: string, mask: "circle" | "arch" | "blob", stickerId: string, url: string, note: string, text: string) {
+  return present([
+    kicker(kick),
+    headline(title, 300, 170, 300),
+    ...portrait(mask, stickerId, url, 660, mask === "arch" ? 500 : 540),
+    note && tag(note, 1275, 54),
+    text && body(text, 1440, 50, 270),
+  ]);
+}
+
+function number(kick: string, title: string, value: string, unit: string, text: string, emoji?: string) {
+  return present([
+    kicker(kick),
+    headline(title),
+    hero(value, unit ? 760 : 820, 320),
+    unit && tag(unit, 1140),
+    emoji && sticker(`emoji:${emoji}`, 110, 650, 150, -6),
+    text && body(text),
+  ]);
+}
+
+/** Words on a colored card, roughly centered whatever their length. */
+function words(kick: string, title: string, value: string, text: string) {
+  const top = 720;
+  const height = 600;
+  const width = INNER - 120;
+  let inner: TextElement;
+  if (value.length <= 14) {
+    inner = big(value, top + height / 2 - 110, 220, "$accentInk", M + 60, width);
+  } else {
+    const size = value.length <= 40 ? 104 : value.length <= 90 ? 80 : value.length <= 160 ? 64 : 52;
+    const lines = Math.max(1, Math.ceil((value.length * size * 0.52) / width));
+    const estimated = Math.min(height - 100, lines * size * 1.15);
+    inner = {
+      ...big(value, Math.round(top + (height - estimated) / 2), size, "$accentInk", M + 60, width),
+      oneLine: false,
+      lineHeight: 1.15,
+      fitH: height - 100,
+    };
+  }
+  return present([kicker(kick), headline(title), card(M, top, INNER, height, "$accent", "out"), inner, text && body(text)]);
+}
+
+function listing(kick: string, title: string, items: { value?: string; label: string }[], text: string) {
+  return present([kicker(kick), headline(title), ...rows(items, 700, text ? 680 : 960), text && body(text)]);
+}
+
+function ranking(kick: string, title: string, dataKey: string, text: string) {
+  return present([kicker(kick), headline(title), chart("ranking", dataKey, M, 700, INNER, 680), text && body(text)]);
+}
+
+function bars(kick: string, title: string, dataKey: string, text: string) {
+  return present([
+    kicker(kick),
+    headline(title, 300, 200),
+    card(M, 700, INNER, 680, "$card", "in"),
+    chart("bar", dataKey, M + 50, 740, INNER - 100, 600, ["$cardInk", "$cardInk", "$cardInk"]),
+    text && body(text),
+  ]);
+}
+
+function closing(kick: string, title: string, stickerId: string, url: string, text: string) {
+  return present([kicker(kick), headline(title, 300, 200), ...portrait("circle", stickerId, url, 700, 540), text && body(text, 1340, 54, 380)]);
+}
+
+class Deck {
+  slides: Slide[] = [];
+  data: Record<string, Counted[]> = {};
+  facts: Fact[] = [];
+  add(templateId: string, elements: Element[], durationMs = 4500) {
+    this.slides.push(slide(templateId, this.slides.length, elements, durationMs));
+  }
+  fact(key: string, label: string, value: string, emoji: string) {
+    if (value) this.facts.push({ key, label, value, emoji });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sur mesure                                                           */
+/* ------------------------------------------------------------------ */
+
+function buildCustom(v: FormValues, deck: Deck) {
+  const title = str(v, "title") || "Notre année";
+  const cards = list(v, "cards", "question");
+  deck.add("custom/cover", cover(`Wrap ${YEAR}`, title, "arch", "sparkle", str(v, "photo"), str(v, "subtitle"), str(v, "intro")));
+  cards.forEach((row, i) => {
+    const kick = `${String(i + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+    const answer = shown(row.answer ?? "");
+    const detail = row.detail?.trim() ?? "";
+    if (row.photo) deck.add("custom/photo", cover(kick, row.question.trim(), "arch", "heart", row.photo, answer, detail));
+    else if (!answer) deck.add("custom/words", words(kick, row.question.trim(), detail || "…", ""));
+    else if (answer.length <= 12) deck.add("custom/number", number(kick, row.question.trim(), answer, "", detail));
+    else deck.add("custom/words", words(kick, row.question.trim(), answer, detail));
+    if (answer) deck.fact(`card.${i}`, row.question.trim(), answer, "✨");
+  });
+  deck.add("custom/closing", closing("Fin", `À ${YEAR + 1} !`, "emoji:🥂", "", str(v, "closing") || `C'était notre ${YEAR}.`));
+  return title;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mon entreprise                                                       */
+/* ------------------------------------------------------------------ */
+
+function buildBusiness(v: FormValues, deck: Deck) {
+  const name = str(v, "name") || "Mon entreprise";
+  const clients = toNumber(str(v, "clients"));
+  const orders = toNumber(str(v, "orders"));
+  const team = toNumber(str(v, "team"));
+  const best = str(v, "bestSeller");
+  const bestCount = toNumber(str(v, "bestSellerCount"));
+  const products = list(v, "products", "name")
+    .map((row) => ({ label: row.name.trim(), value: toNumber(row.sales) ?? 0 }))
+    .sort((a, b) => b.value - a.value);
+  const months = (Array.isArray(v.months) ? v.months : []).map((row) => toNumber(row.value) ?? 0);
+
+  deck.add("business/cover", cover(`Bilan ${YEAR}`, name, "arch", "star", str(v, "photo"), str(v, "tagline"), `Notre année ${YEAR}, en chiffres. Et c'est grâce à vous.`));
+  if (clients) {
+    deck.add("business/clients", number("Clients", "Vous étiez", formatNumber(clients), "clients", `Merci à chacun de vous pour votre confiance en ${YEAR}.`, "🙏"));
+    deck.fact("clients", "clients", formatNumber(clients), "🙏");
+  }
+  if (orders) {
+    const perDay = orders / 365;
+    const rhythm = perDay >= 1 ? `Soit ${formatNumber(perDay)} par jour, toute l'année.` : `Soit ${formatNumber(orders / 52)} par semaine, toute l'année.`;
+    deck.add("business/orders", number("Commandes", "Ensemble, on a servi", formatNumber(orders), "commandes", rhythm, "📦"));
+    deck.fact("orders", "commandes", formatNumber(orders), "📦");
+  }
+  if (best) {
+    deck.add("business/best", words("Best-seller", "Votre préféré", best, bestCount ? `Vendu ${formatNumber(bestCount)} fois en ${YEAR}.` : "Le produit que vous avez le plus choisi."));
+  }
+  if (products.length >= 2) {
+    deck.data.products = products.slice(0, 5);
+    deck.add("business/products", ranking("Top produits", "Vos favoris", "products", `${products[0].label} arrive en tête.`));
+  }
+  if (months.length === 12 && months.some((n) => n > 0)) {
+    deck.data.months = months.map((value, i) => ({ label: MONTH_INITIALS[i], value }));
+    const top = months.indexOf(Math.max(...months));
+    deck.add("business/months", bars("Notre mois record", MONTHS[top], "months", `En ${MONTHS[top]}, on a battu tous nos records : ${formatNumber(months[top])}.`));
+  }
+  if (team) {
+    deck.add("business/team", number("L'équipe", "Derrière chaque commande", formatNumber(team), team > 1 ? "personnes" : "personne", "Une équipe qui a tout donné cette année.", "💪"));
+    deck.fact("team", "personnes dans l'équipe", formatNumber(team), "💪");
+  }
+  if (str(v, "thanks")) deck.add("business/thanks", words("Merci", "Un mot pour vous", str(v, "thanks"), ""));
+  if (str(v, "teaser")) deck.add("business/teaser", words(String(YEAR + 1), "Et l'année prochaine ?", str(v, "teaser"), "On vous en dit plus très vite."));
+  deck.add("business/closing", closing(name, "Merci !", "heart", "", `Rendez-vous en ${YEAR + 1}.`));
+  return name;
+}
+
+/* ------------------------------------------------------------------ */
+/* Notre 2026 (couple, sans WhatsApp)                                   */
+/* ------------------------------------------------------------------ */
+
+function buildCouple(v: FormValues, deck: Deck) {
+  const a = str(v, "nameA") || "Toi";
+  const b = str(v, "nameB") || "Moi";
+  const title = `${a} & ${b}`;
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(str(v, "since")) ? str(v, "since") : "";
+  const days = since ? Math.max(0, Math.floor((Date.now() - new Date(`${since}T00:00:00`).getTime()) / 86_400_000)) : 0;
+  const counts = list(v, "counts", "label").filter((row) => row.value?.trim());
+  const moments = list(v, "moments", "text");
+
+  deck.add("duo/cover", cover(`Notre ${YEAR}`, title, "arch", "heart", str(v, "photo"), days ? `${formatNumber(days)} jours ensemble` : "", `Notre année ${YEAR}, rien que pour nous.`));
+  if (days) {
+    deck.add("duo/since", number("Nous deux", "Ensemble depuis", formatNumber(days), "jours", `Depuis le ${dayName(since)} ${since.slice(0, 4)}. Et ça continue.`, "💞"));
+    deck.fact("days", "jours ensemble", formatNumber(days), "💞");
+  }
+  counts.slice(0, 5).forEach((row, i) => {
+    deck.add("duo/count", number(`${YEAR} en chiffres`, row.title?.trim() || "Cette année", shown(row.value), row.label.trim(), row.note?.trim() ?? ""));
+    deck.fact(`count.${i}`, row.label.trim(), shown(row.value), "✨");
+  });
+  if (str(v, "memory") || str(v, "memoryPhoto")) {
+    const memory = str(v, "memory");
+    if (str(v, "memoryPhoto")) deck.add("duo/memory", cover("Souvenir", "Notre plus beau souvenir", "arch", "heart", str(v, "memoryPhoto"), "", memory));
+    else deck.add("duo/memory", words("Souvenir", "Notre plus beau souvenir", memory, ""));
+  }
+  if (str(v, "place")) deck.add("duo/place", words("Notre endroit", "Là où on se retrouve", str(v, "place"), "Notre endroit à nous."));
+  if (str(v, "song")) deck.add("duo/song", words("Notre chanson", "La bande-son de l'année", str(v, "song"), "À écouter encore une fois, ensemble."));
+  if (moments.length >= 2) {
+    deck.add("duo/moments", listing("Top moments", `Nos moments ${YEAR}`, moments.map((row) => ({ label: row.text.trim() })), ""));
+  }
+  if (str(v, "wish")) deck.add("duo/wish", words(String(YEAR + 1), "Pour l'année prochaine", str(v, "wish"), ""));
+  deck.add("duo/closing", closing(title, `À ${YEAR + 1} !`, "emoji:🥂", "", "Encore une année à deux. La meilleure reste à venir."));
+  return title;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mon organisation                                                     */
+/* ------------------------------------------------------------------ */
+
+function buildOrganisation(v: FormValues, deck: Deck) {
+  const name = str(v, "name") || "Notre communauté";
+  const members = toNumber(str(v, "members"));
+  const events = toNumber(str(v, "events"));
+  const funds = toNumber(str(v, "funds"));
+  const event = str(v, "event");
+  const attendance = toNumber(str(v, "attendance"));
+  const figures = list(v, "figures", "label").filter((row) => row.value?.trim());
+  const highlights = list(v, "highlights", "text");
+  const people = list(v, "people", "name");
+
+  deck.add("org/cover", cover(`Bilan ${YEAR}`, name, "circle", "eyes", str(v, "photo"), str(v, "kind"), `Notre année ${YEAR}, ensemble.`));
+  if (members) {
+    deck.add("org/members", number("La communauté", "Nous sommes", formatNumber(members), "membres", `Et chacun a compté en ${YEAR}.`, "🙌"));
+    deck.fact("members", "membres", formatNumber(members), "🙌");
+  }
+  if (events) {
+    deck.add("org/events", number("Activités", "On s'est retrouvés", formatNumber(events), "fois", `${formatNumber(events)} rencontres, réunions et événements cette année.`, "📅"));
+    deck.fact("events", "événements", formatNumber(events), "📅");
+  }
+  if (event) {
+    deck.add("org/event", words("Temps fort", "Le moment de l'année", event, attendance ? `${formatNumber(attendance)} personnes étaient là.` : "Un moment que personne n'oubliera."));
+  }
+  if (funds) {
+    deck.add("org/funds", number("Générosité", "Ensemble, on a réuni", formatNumber(funds), "FCFA", str(v, "fundsUse") || "Merci pour chaque contribution.", "💛"));
+    deck.fact("funds", "FCFA réunis", formatNumber(funds), "💛");
+  }
+  if (figures.length) {
+    deck.add("org/figures", listing("En chiffres", `Notre ${YEAR}`, figures.map((row) => ({ value: shown(row.value), label: row.label.trim() })), ""));
+    figures.forEach((row, i) => deck.fact(`figure.${i}`, row.label.trim(), shown(row.value), "✨"));
+  }
+  if (highlights.length >= 2) {
+    deck.add("org/highlights", listing("Temps forts", "Ce qu'on retient", highlights.map((row) => ({ label: row.text.trim() })), ""));
+  }
+  if (str(v, "thanks")) deck.add("org/thanks", words("Merci", "Un mot pour vous", str(v, "thanks"), ""));
+  deck.add("org/closing", closing(name, `À ${YEAR + 1} !`, "heart", "", "Merci d'avoir fait vivre cette année."));
+
+  // One card per member, made to be exported and sent to each of them.
+  people.slice(0, 20).forEach((row) => {
+    deck.add(
+      "org/member",
+      present([
+        kicker(name),
+        headline(row.name.trim(), 300, 150, 280),
+        ...portrait("circle", "eyes", row.photo ?? "", 640, 520),
+        row.role?.trim() && tag(row.role.trim(), 1210, 54),
+        body(row.note?.trim() || `Merci pour ton année ${YEAR} avec nous.`, 1400, 50, 310),
+      ]),
+    );
+  });
+  return name;
+}
+
+/* ------------------------------------------------------------------ */
+/* Entry point                                                          */
+/* ------------------------------------------------------------------ */
+
+const BUILDERS: Record<ManualKind, (values: FormValues, deck: Deck) => string> = {
+  custom: buildCustom,
+  business: buildBusiness,
+  couple_manual: buildCouple,
+  organisation: buildOrganisation,
+};
+
+export function generateManualWrap(input: { id: string; kind: ManualKind; values: FormValues; themeId?: string }): Wrap {
+  const deck = new Deck();
+  const title = BUILDERS[input.kind](input.values, deck);
+  const now = new Date().toISOString();
+  return {
+    version: 1,
+    id: input.id,
+    type: input.kind,
+    title: title.slice(0, 80),
+    themeId: input.themeId ?? THEME_FOR_TYPE[input.kind],
+    period: { from: `${YEAR}-01-01`, to: `${YEAR}-12-31` },
+    people: [],
+    stats: null,
+    data: deck.data,
+    facts: deck.facts,
+    slides: deck.slides,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                                */
+/* ------------------------------------------------------------------ */
+
+const emptyMonths = (): Row[] => Array.from({ length: 12 }, () => ({ value: "" }));
+
+export const FORMS: Record<ManualKind, FormSpec> = {
+  custom: {
+    kind: "custom",
+    title: "Votre Wrap sur mesure",
+    intro: "Posez vos questions, donnez vos réponses. Chaque question devient une slide.",
+    sections: [
+      {
+        title: "La couverture",
+        fields: [
+          { key: "title", kind: "text", label: "Titre", placeholder: "Les inséparables", required: true, maxLength: 40 },
+          { key: "subtitle", kind: "text", label: "Sous-titre (facultatif)", placeholder: "Notre amitié en 2026", maxLength: 40 },
+          { key: "photo", kind: "photo", label: "Photo de couverture (facultatif)" },
+        ],
+      },
+      {
+        title: "Vos questions",
+        text: "Une réponse courte (un chiffre, un mot) s'affiche en très grand. Une réponse longue s'affiche sur une carte.",
+        fields: [
+          {
+            key: "cards",
+            kind: "list",
+            label: "Questions",
+            max: 20,
+            addLabel: "Ajouter une question",
+            columns: [
+              { key: "question", kind: "text", label: "Question ou titre", placeholder: "Notre meilleur souvenir" },
+              { key: "answer", kind: "text", label: "Réponse", placeholder: "Le voyage à Ouidah" },
+              { key: "detail", kind: "textarea", label: "Une phrase en plus (facultatif)", placeholder: "On en rit encore." },
+              { key: "photo", kind: "photo", label: "Photo" },
+            ],
+            suggestions: [
+              { question: "Notre meilleur souvenir" },
+              { question: "Fous rires cette année" },
+              { question: "La chanson de l'année" },
+              { question: "Le voyage de l'année" },
+              { question: "Notre résolution 2027" },
+            ],
+          },
+        ],
+      },
+      { title: "Le mot de la fin", fields: [{ key: "closing", kind: "textarea", label: "Dernière slide (facultatif)", placeholder: "Merci pour cette année. On recommence ?", maxLength: 160 }] },
+    ],
+    sample: {
+      title: "Les inséparables",
+      subtitle: "Notre amitié en 2026",
+      photo: photoUrl("photo-1529156069898-49953e39b3ac"),
+      cards: [
+        { question: "Fous rires cette année", answer: "1 204", detail: "Environ. On a arrêté de compter en mars." },
+        { question: "Le voyage de l'année", answer: "Grand-Popo, en août", detail: "Trois jours, zéro réseau, que du bonheur.", photo: photoUrl("photo-1511632765486-a01980e01a18") },
+        { question: "La phrase de l'année", answer: "« On dit 5 minutes, on arrive dans 1 heure »", detail: "Signé : toujours la même." },
+        { question: "Soirées ensemble", answer: "47", detail: "Et pas une seule de trop." },
+        { question: "Notre résolution 2027", answer: "Partir enfin à Dakar", detail: "" },
+      ],
+      closing: "Merci pour cette année. On recommence ?",
+    },
+  },
+
+  business: {
+    kind: "business",
+    title: "Le bilan de votre entreprise",
+    intro: "Remerciez vos clients avec vos chiffres de l'année. Remplissez ce que vous avez : les cases vides sont ignorées.",
+    sections: [
+      {
+        title: "Votre entreprise",
+        fields: [
+          { key: "name", kind: "text", label: "Nom", placeholder: "Chez Mariam", required: true, maxLength: 40 },
+          { key: "tagline", kind: "text", label: "Activité ou slogan (facultatif)", placeholder: "Mode wax à Cotonou", maxLength: 40 },
+          { key: "photo", kind: "photo", label: "Logo ou photo (facultatif)" },
+        ],
+      },
+      {
+        title: "Vos chiffres",
+        fields: [
+          { key: "clients", kind: "number", label: "Clients servis", placeholder: "1284" },
+          { key: "orders", kind: "number", label: "Commandes ou ventes", placeholder: "3912" },
+          { key: "team", kind: "number", label: "Personnes dans l'équipe", placeholder: "6" },
+        ],
+      },
+      {
+        title: "Vos produits",
+        fields: [
+          { key: "bestSeller", kind: "text", label: "Votre best-seller", placeholder: "La robe Awa", maxLength: 60 },
+          { key: "bestSellerCount", kind: "number", label: "Nombre de ventes du best-seller", placeholder: "412" },
+          {
+            key: "products",
+            kind: "list",
+            label: "Top produits (facultatif)",
+            max: 5,
+            addLabel: "Ajouter un produit",
+            columns: [
+              { key: "name", kind: "text", label: "Produit", placeholder: "Ensemble bogolan" },
+              { key: "sales", kind: "number", label: "Ventes", placeholder: "280" },
+            ],
+          },
+        ],
+      },
+      {
+        title: "Mois par mois",
+        fields: [{ key: "months", kind: "months", label: "Ventes par mois (facultatif)", hint: "Astuce : copiez 12 cases d'un tableur et collez-les dans « Janv. »." }],
+      },
+      {
+        title: "Vos mots",
+        fields: [
+          { key: "thanks", kind: "textarea", label: "Message de remerciement", placeholder: "Merci de nous avoir fait confiance cette année.", maxLength: 200 },
+          { key: "teaser", kind: "text", label: "Une annonce pour 2027 (facultatif)", placeholder: "Une deuxième boutique à Calavi", maxLength: 80 },
+        ],
+      },
+    ],
+    sample: {
+      name: "Chez Mariam",
+      tagline: "Mode wax à Cotonou",
+      photo: photoUrl("photo-1531123897727-8f129e1688ce"),
+      clients: "1284",
+      orders: "3912",
+      team: "6",
+      bestSeller: "La robe Awa",
+      bestSellerCount: "412",
+      products: [
+        { name: "Robe Awa", sales: "412" },
+        { name: "Ensemble bogolan", sales: "280" },
+        { name: "Chemise Koffi", sales: "233" },
+        { name: "Sac en wax", sales: "190" },
+        { name: "Foulard", sales: "154" },
+      ],
+      months: [180, 210, 260, 240, 300, 280, 310, 420, 290, 330, 410, 682].map((n) => ({ value: String(n) })),
+      thanks: "Merci de nous avoir fait confiance. Chaque commande nous a fait grandir.",
+      teaser: "Une deuxième boutique à Calavi",
+    },
+  },
+
+  couple_manual: {
+    kind: "couple_manual",
+    title: "Notre 2026",
+    intro: "Pas besoin de WhatsApp : racontez votre année à deux avec vos dates, vos chiffres et vos photos.",
+    sections: [
+      {
+        title: "Vous deux",
+        fields: [
+          { key: "nameA", kind: "text", label: "Prénom", placeholder: "Aïcha", required: true, maxLength: 20 },
+          { key: "nameB", kind: "text", label: "Prénom", placeholder: "Rodrigue", required: true, maxLength: 20 },
+          { key: "since", kind: "date", label: "Ensemble depuis le (facultatif)" },
+          { key: "photo", kind: "photo", label: "Une photo de vous deux (facultatif)" },
+        ],
+      },
+      {
+        title: "Votre année en chiffres",
+        text: "Un chiffre par slide. Par exemple : 14 restaurants, 3 voyages, 52 films.",
+        fields: [
+          {
+            key: "counts",
+            kind: "list",
+            label: "Chiffres",
+            max: 5,
+            addLabel: "Ajouter un chiffre",
+            columns: [
+              { key: "value", kind: "text", label: "Chiffre", placeholder: "14" },
+              { key: "label", kind: "text", label: "Quoi ?", placeholder: "restaurants" },
+              { key: "note", kind: "text", label: "Une phrase (facultatif)", placeholder: "Et toujours le même plat." },
+            ],
+            suggestions: [{ label: "restaurants" }, { label: "voyages" }, { label: "films regardés" }, { label: "disputes vite oubliées" }],
+          },
+        ],
+      },
+      {
+        title: "Vos souvenirs",
+        fields: [
+          { key: "memory", kind: "textarea", label: "Votre plus beau souvenir", placeholder: "Le coucher de soleil à Grand-Popo.", maxLength: 180 },
+          { key: "memoryPhoto", kind: "photo", label: "Photo du souvenir (facultatif)" },
+          { key: "place", kind: "text", label: "Votre endroit", placeholder: "La plage de Fidjrossè", maxLength: 60 },
+          { key: "song", kind: "text", label: "Votre chanson", placeholder: "Calm Down, Rema", maxLength: 60 },
+          {
+            key: "moments",
+            kind: "list",
+            label: "Vos meilleurs moments (facultatif)",
+            max: 5,
+            addLabel: "Ajouter un moment",
+            columns: [{ key: "text", kind: "text", label: "Moment", placeholder: "Le mariage de Sènan" }],
+          },
+          { key: "wish", kind: "textarea", label: "Un souhait pour 2027", placeholder: "Notre premier appartement.", maxLength: 160 },
+        ],
+      },
+    ],
+    sample: {
+      nameA: "Aïcha",
+      nameB: "Rodrigue",
+      since: "2021-08-14",
+      photo: photoUrl("photo-1516589178581-6cd7833ae3b2"),
+      counts: [
+        { value: "14", label: "restaurants", note: "Et toujours le même plat pour Rodrigue." },
+        { value: "3", label: "voyages", note: "Ouidah, Lomé, Grand-Popo." },
+        { value: "52", label: "films regardés", note: "Dont 40 où Aïcha s'est endormie." },
+      ],
+      memory: "Le coucher de soleil à Grand-Popo, le soir de notre anniversaire.",
+      memoryPhoto: photoUrl("photo-1522673607200-164d1b6ce486"),
+      place: "La plage de Fidjrossè",
+      song: "Calm Down, Rema",
+      moments: [{ text: "Le mariage de Sènan" }, { text: "La surprise d'anniversaire" }, { text: "Le road trip à Lomé" }, { text: "Notre premier Noël chez nous" }],
+      wish: "Notre premier appartement, et beaucoup de dimanches tranquilles.",
+    },
+  },
+
+  organisation: {
+    kind: "organisation",
+    title: "L'année de votre organisation",
+    intro: "Église, école, association, club : le bilan de la communauté, et une carte à offrir à chaque membre.",
+    sections: [
+      {
+        title: "Votre organisation",
+        fields: [
+          { key: "name", kind: "text", label: "Nom", placeholder: "Chorale Les Étoiles", required: true, maxLength: 40 },
+          { key: "kind", kind: "text", label: "Type (facultatif)", placeholder: "Association", maxLength: 30 },
+          { key: "photo", kind: "photo", label: "Logo ou photo de groupe (facultatif)" },
+        ],
+      },
+      {
+        title: "Votre année",
+        fields: [
+          { key: "members", kind: "number", label: "Nombre de membres", placeholder: "86" },
+          { key: "events", kind: "number", label: "Événements ou rencontres", placeholder: "24" },
+          { key: "event", kind: "text", label: "Le temps fort de l'année", placeholder: "Le concert de Noël", maxLength: 60 },
+          { key: "attendance", kind: "number", label: "Personnes présentes ce jour-là", placeholder: "1200" },
+          { key: "funds", kind: "number", label: "Fonds réunis, en FCFA (facultatif)", placeholder: "2450000" },
+          { key: "fundsUse", kind: "text", label: "À quoi ont-ils servi ? (facultatif)", placeholder: "De quoi rénover la salle de répétition.", maxLength: 100 },
+        ],
+      },
+      {
+        title: "Chiffres et temps forts",
+        fields: [
+          {
+            key: "figures",
+            kind: "list",
+            label: "Autres chiffres (facultatif)",
+            max: 5,
+            addLabel: "Ajouter un chiffre",
+            columns: [
+              { key: "value", kind: "text", label: "Chiffre", placeholder: "12" },
+              { key: "label", kind: "text", label: "Quoi ?", placeholder: "nouveaux membres" },
+            ],
+          },
+          {
+            key: "highlights",
+            kind: "list",
+            label: "Ce qu'on retient (facultatif)",
+            max: 5,
+            addLabel: "Ajouter un temps fort",
+            columns: [{ key: "text", kind: "text", label: "Temps fort", placeholder: "La sortie à Ganvié" }],
+          },
+          { key: "thanks", kind: "textarea", label: "Message aux membres", placeholder: "Merci pour votre engagement toute l'année.", maxLength: 200 },
+        ],
+      },
+      {
+        title: "Une carte par membre",
+        text: "Chaque personne ajoutée ici reçoit sa propre slide, à exporter et à lui envoyer.",
+        fields: [
+          {
+            key: "people",
+            kind: "list",
+            label: "Membres (facultatif)",
+            max: 20,
+            addLabel: "Ajouter un membre",
+            columns: [
+              { key: "name", kind: "text", label: "Prénom", placeholder: "Fifamè" },
+              { key: "role", kind: "text", label: "Rôle ou titre", placeholder: "Soprano, 3 ans parmi nous" },
+              { key: "note", kind: "text", label: "Un mot pour cette personne", placeholder: "Toujours la première arrivée." },
+              { key: "photo", kind: "photo", label: "Photo" },
+            ],
+          },
+        ],
+      },
+    ],
+    sample: {
+      name: "Chorale Les Étoiles",
+      kind: "Association",
+      photo: photoUrl("photo-1529156069898-49953e39b3ac"),
+      members: "86",
+      events: "24",
+      event: "Le concert de Noël",
+      attendance: "1200",
+      funds: "2450000",
+      fundsUse: "De quoi rénover la salle de répétition.",
+      figures: [
+        { value: "12", label: "nouveaux membres" },
+        { value: "48", label: "répétitions" },
+        { value: "5", label: "villes visitées" },
+      ],
+      highlights: [{ text: "La sortie à Ganvié" }, { text: "Le concert de Noël" }, { text: "La journée des familles" }],
+      thanks: "Merci pour votre engagement, votre temps et vos voix toute l'année.",
+      people: [
+        { name: "Fifamè", role: "Soprano, 3 ans parmi nous", note: "Toujours la première arrivée.", photo: photoUrl("photo-1494790108377-be9c29b29330") },
+        { name: "Bio", role: "Chef de chœur", note: "Merci pour ta patience et ton oreille.", photo: photoUrl("photo-1507003211169-0a1dd7228f2d") },
+      ],
+    },
+  },
+};
+
+export function emptyValues(spec: FormSpec): FormValues {
+  const values: FormValues = {};
+  for (const section of spec.sections) {
+    for (const field of section.fields) {
+      if (field.kind === "months") values[field.key] = emptyMonths();
+      else if (field.kind === "list") values[field.key] = [Object.fromEntries(field.columns.map((c) => [c.key, ""]))];
+      else values[field.key] = "";
+    }
+  }
+  return values;
+}
+
+/** The example without its stock photos, to pre-fill a form. */
+export function exampleValues(spec: FormSpec): FormValues {
+  const values = emptyValues(spec);
+  for (const [key, value] of Object.entries(spec.sample)) {
+    if (typeof value === "string") values[key] = value.startsWith("https://images.unsplash.com") ? "" : value;
+    else values[key] = value.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => k !== "photo")));
+  }
+  return values;
+}
+
+export const MONTH_LABELS = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];

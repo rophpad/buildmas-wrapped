@@ -1,0 +1,234 @@
+import { ArrowUpRight, BadgeCheck, Check, Cpu, LockKeyhole, Palette, Send, ShieldCheck, Upload } from "lucide-react";
+import Link from "next/link";
+import { SampleSlide, TemplateRow } from "@/components/Showcase";
+import { SiteFooter, SiteHeader } from "@/components/site";
+import { TypeIcon } from "@/components/TypeIcon";
+import { formatPrice } from "@/lib/format";
+import { SUBSCRIPTION, SUBSCRIPTION_FEATURES } from "@/lib/pricing";
+import { CATALOGUE } from "@/lib/wrap/catalogue";
+
+const STEPS = [
+  { pill: "bg-mint", icon: Upload, title: "Importez ou remplissez", text: "Une discussion WhatsApp exportée sans médias, ou un court formulaire avec vos chiffres." },
+  { pill: "bg-sun", icon: Cpu, title: "WrapCraft compte tout", text: "Messages, emojis, vocaux, heures, séries. Calculé dans votre navigateur, sans IA." },
+  { pill: "bg-sky", icon: Palette, title: "Modifiez vos slides", text: "Textes, couleurs, thèmes, photos, stickers, ordre. Tout se modifie en un geste." },
+  { pill: "bg-pink", icon: Send, title: "Partagez en story", text: "Images HD 1080 × 1920, partage direct sur WhatsApp, ou un lien à envoyer." },
+];
+
+const HERO_CARDS = [
+  { kind: "business", slideIndex: 1 },
+  { kind: "couple", slideIndex: 0 },
+  { kind: "couple_manual", slideIndex: 0 },
+  { kind: "organisation", slideIndex: 9 },
+  { kind: "custom", slideIndex: 2 },
+] as const;
+
+const MARQUEE = ["100 % privé", "Sans IA", "Prêt en 2 minutes", "Mobile Money", "Stories HD", "Fait au Bénin"];
+
+export default function Home() {
+  return (
+    <>
+      <SiteHeader tone="brand" />
+      <main className="flex w-full flex-col">
+        {/* Hero */}
+        <section className="bg-brand px-4 pb-16 pt-10 text-center sm:px-6 sm:pb-20 sm:pt-16">
+          <h1 className="display mx-auto max-w-5xl text-[3.4rem] sm:text-[5.5rem] lg:text-[6.5rem]">
+            Votre année,
+            <br />
+            racontée en stories.
+          </h1>
+          <p className="mx-auto mt-5 max-w-md text-[15px] font-medium text-ink/80">
+            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre entreprise ou de votre communauté, fait avec vos vrais chiffres.
+          </p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Link href="/creer" className="btn btn-primary px-5 py-3.5">
+              Créer mon Wrap
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link href="#etapes" className="btn px-5 py-3.5 text-ink ring-1 ring-ink/25 hover:bg-black/10">
+              Comment ça marche
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {/* Same-size cards in a row; the row scrolls sideways when it does not fit (phones). */}
+          <div className="no-scrollbar -mx-4 mt-12 snap-x snap-mandatory overflow-x-auto sm:-mx-6">
+            <div className="mx-auto flex w-max gap-4 px-4 pb-10 pt-2 sm:gap-5 sm:px-6">
+              {HERO_CARDS.map((card) => (
+                <SampleSlide key={`${card.kind}-${card.slideIndex}`} kind={card.kind} slideIndex={card.slideIndex} className="w-[58vw] max-w-[230px] shrink-0 snap-center shadow-float sm:w-[210px]" />
+              ))}
+            </div>
+          </div>
+
+          <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold">
+            <span className="flex items-center gap-1.5">
+              <LockKeyhole className="h-4 w-4" />
+              Rien ne quitte votre téléphone
+            </span>
+            <span className="flex items-center gap-1.5">
+              <BadgeCheck className="h-4 w-4" />
+              Gratuit pour commencer
+            </span>
+          </div>
+        </section>
+
+        {/* Marquee */}
+        <div className="overflow-hidden border-y border-line bg-white py-4">
+          <div className="animate-marquee flex w-max gap-10">
+            {[...MARQUEE, ...MARQUEE, ...MARQUEE, ...MARQUEE].map((item, i) => (
+              <span key={i} className="display flex items-center gap-10 text-2xl text-ink/25">
+                {item}
+                <span className="h-2.5 w-2.5 rounded-full bg-brand" />
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-4 py-20 sm:px-6">
+          {/* Types */}
+          <section className="text-center">
+            <h2 className="display text-5xl sm:text-7xl">
+              Choisissez
+              <br />
+              votre Wrap
+            </h2>
+            <p className="mx-auto mt-4 max-w-md text-muted">À partir d&apos;une discussion WhatsApp ou d&apos;un simple formulaire. Chaque type a son propre style.</p>
+            <div className="panel mt-10 grid gap-3 p-3 text-left sm:grid-cols-2 lg:grid-cols-3">
+              {CATALOGUE.map((entry) => (
+                <Link key={entry.type} href={entry.href} className="group rounded-2xl bg-white p-6 transition-shadow hover:shadow-float">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className={`grid h-12 w-12 place-items-center rounded-2xl ${entry.tint}`}>
+                      <TypeIcon type={entry.type} className="h-6 w-6" />
+                    </span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-ink text-white transition-transform group-hover:rotate-45">
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <h3 className="display mt-6 text-3xl">{entry.title}</h3>
+                  <p className="mt-2 text-sm text-muted">{entry.pitch}</p>
+                  <p className="mt-4 text-xs font-semibold text-ink/50">
+                    {entry.source} · {entry.slides}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* How it works */}
+          <section id="etapes" className="panel grid scroll-mt-24 gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:items-center">
+            <div>
+              <h2 className="display text-5xl sm:text-7xl">
+                Comment ça marche,
+                <br />
+                en quatre étapes
+              </h2>
+              <p className="mt-4 max-w-sm text-muted">Pas d&apos;application à installer, pas de compte pour commencer. Votre Wrap est prêt en deux minutes.</p>
+              <Link href="/creer" className="btn btn-primary mt-6">
+                Commencer
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <ol className="grid gap-3 sm:grid-cols-2">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="flex min-h-56 flex-col rounded-2xl bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <span className={`pill ${step.pill}`}>Étape 0{i + 1}</span>
+                    <step.icon className="h-5 w-5 text-ink/30" />
+                  </div>
+                  <h3 className="display mt-auto pt-10 text-3xl">{step.title}</h3>
+                  <p className="mt-2 text-sm text-muted">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* Templates */}
+          <section id="modeles" className="scroll-mt-24">
+            <div className="text-center">
+              <h2 className="display text-5xl sm:text-7xl">
+                Des modèles
+                <br />
+                prêts à remplir
+              </h2>
+              <p className="mx-auto mt-4 max-w-md text-muted">Des exemples imaginaires. Chaque type de Wrap arrive dans son style, et vous pouvez en changer.</p>
+            </div>
+            <div className="mt-10 rounded-[2rem] bg-sun p-3 sm:p-5">
+              <TemplateRow />
+            </div>
+          </section>
+
+          {/* Privacy */}
+          <section className="grid gap-8 rounded-[2rem] bg-ink p-8 text-white sm:p-12 md:grid-cols-[1.3fr_1fr] md:items-center">
+            <div>
+              <span className="pill bg-mint">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Privé
+              </span>
+              <h2 className="display mt-5 text-5xl sm:text-6xl">
+                Vos messages ne sont
+                <br />
+                lus par personne.
+              </h2>
+              <p className="mt-4 max-w-lg text-white/70">
+                La discussion est analysée dans votre navigateur et n&apos;est jamais envoyée. Pas même à une IA. Seuls les chiffres et vos slides sont enregistrés, et seulement si vous le décidez.
+              </p>
+              <Link href="/confidentialite" className="btn btn-brand mt-6">
+                Ce qui est stocké
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <ul className="grid gap-3">
+              {["Le fichier reste sur votre téléphone", "Aucune IA, aucun humain ne lit vos messages", "Les noms peuvent devenir des initiales", "Supprimez votre Wrap quand vous voulez"].map((item) => (
+                <li key={item} className="flex items-center gap-3 rounded-2xl bg-white/5 p-4 text-sm font-medium">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-ink">
+                    <Check className="h-4 w-4" />
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* Pricing */}
+          <section id="prix" className="scroll-mt-24">
+            <div className="text-center">
+              <h2 className="display text-5xl sm:text-7xl">Un seul prix</h2>
+              <p className="mx-auto mt-4 max-w-md text-muted">Créez, modifiez et prévisualisez gratuitement, avec tous les thèmes. Vous ne payez qu&apos;au moment d&apos;exporter.</p>
+            </div>
+            <div className="panel mx-auto mt-10 grid max-w-4xl gap-3 p-3 md:grid-cols-[1fr_1.1fr]">
+              <div className="flex flex-col rounded-2xl bg-ink p-7 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">{SUBSCRIPTION.label}</h3>
+                  <span className="pill bg-sun">Tout inclus</span>
+                </div>
+                <p className="mt-5 flex flex-wrap items-baseline gap-x-2">
+                  <span className="display whitespace-nowrap text-5xl">{formatPrice(SUBSCRIPTION.amount)}</span>
+                  <span className="text-sm font-semibold text-white/60">/ {SUBSCRIPTION.period}</span>
+                </p>
+                <p className="mt-3 text-sm text-white/70">Mobile Money ou carte. Pas de renouvellement automatique : vous reprenez un mois quand vous en avez besoin.</p>
+                <Link href="/creer" className="btn btn-brand mt-auto self-start">
+                  Créer mon Wrap
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <div className="rounded-2xl bg-white p-7">
+                <p className="text-sm font-bold">Un abonnement pour tout</p>
+                <ul className="mt-5 grid gap-3 text-sm">
+                  {SUBSCRIPTION_FEATURES.map((f) => (
+                    <li key={f} className="flex gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-6 rounded-xl bg-surface p-4 text-sm text-muted">
+                  <span className="font-semibold text-ink">Gratuit, sans compte :</span> l&apos;import WhatsApp, les formulaires, l&apos;éditeur, tous les thèmes et l&apos;aperçu en story.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

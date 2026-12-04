@@ -1,0 +1,45 @@
+import { Analytics } from "@vercel/analytics/next";
+import type { Metadata, Viewport } from "next";
+import { Anton, Archivo_Black, Bricolage_Grotesque, Caveat, DM_Sans, Fredoka, Inter, Outfit, Playfair_Display, Unbounded } from "next/font/google";
+import "./globals.css";
+
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
+const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"] });
+const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"] });
+const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400" });
+const archivo = Archivo_Black({ variable: "--font-archivo", subsets: ["latin"], weight: "400" });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"] });
+const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["700", "900"] });
+
+export const metadata: Metadata = {
+  title: {
+    default: "WrapCraft · Votre année en stories",
+    template: "%s · WrapCraft",
+  },
+  description:
+    "Créez le « Wrapped » de votre couple, de votre groupe WhatsApp ou de votre entreprise. Des stories prêtes à partager, faites avec vos vrais chiffres. Rien ne quitte votre téléphone.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FF5C39",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="fr"
+      className={`${dmSans.variable} ${inter.variable} ${outfit.variable} ${unbounded.variable} ${fredoka.variable} ${anton.variable} ${archivo.variable} ${bricolage.variable} ${caveat.variable} ${playfair.variable} h-full antialiased`}
+    >
+      <body className="flex min-h-full flex-col">
+        {children}
+        <Analytics />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,32 @@
+import { redirect } from "next/navigation";
+import type { NextRequest } from "next/server";
+import { syncPayment } from "@/lib/server/payments";
+import { getSession, signIn } from "@/lib/server/session";
+import { UUID } from "@/lib/server/validation";
+
+/** Chariow sends the buyer back here. The sale is checked with Chariow; the URL proves nothing. */
+export async function GET(request: NextRequest) {
+  const paymentId = request.nextUrl.searchParams.get("p");
+  if (!paymentId || !UUID.test(paymentId)) redirect("/mes-wraps");
+  const waiting = `/paiement/en-attente?p=${encodeURIComponent(paymentId)}`;
+
+  let result: Awaited<ReturnType<typeof syncPayment>>;
+  try {
+    result = await syncPayment(paymentId);
+  } catch (error) {
+    console.error("Vérification du paiement impossible", error);
+    redirect(waiting);
+  }
+  if (!result) redirect("/mes-wraps");
+  const { wrapId, userId } = result.payment;
+  if (!result.paid) {
+    if (result.status === "failed" || result.status === "abandoned") redirect(`/paiement?erreur=paiement-annule${wrapId ? `&wrap=${wrapId}` : ""}`);
+    redirect(waiting);
+  }
+
+  // Only the browser that started this payment (or the account itself) is signed in.
+  const session = await getSession();
+  const candidate = session.checkoutUserId ?? session.userId;
+  if (candidate && candidate === userId) await signIn(candidate);
+  redirect(wrapId ? `/editeur/${wrapId}?paye=1` : "/mes-wraps");
+}

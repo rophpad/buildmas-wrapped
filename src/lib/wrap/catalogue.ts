@@ -1,0 +1,69 @@
+import type { WrapType } from "./types";
+
+export type CatalogueEntry = {
+  type: WrapType;
+  title: string;
+  pitch: string;
+  source: string;
+  slides: string;
+  /** Soft background + icon color, Tailwind classes. */
+  tint: string;
+  href: string;
+};
+
+export const CATALOGUE: CatalogueEntry[] = [
+  {
+    type: "couple",
+    title: "Couple",
+    pitch: "Qui écrit le plus, le premier « je t'aime », vos emojis… Votre année à deux.",
+    source: "Discussion WhatsApp",
+    slides: "10 à 15 slides",
+    tint: "bg-pink text-ink",
+    href: "/creer/whatsapp?type=couple",
+  },
+  {
+    type: "group",
+    title: "Groupe WhatsApp",
+    pitch: "Famille, amis, promo : le classement des bavards et les Wrap Awards.",
+    source: "Groupe WhatsApp",
+    slides: "10 à 14 slides",
+    tint: "bg-sun text-ink",
+    href: "/creer/whatsapp?type=group",
+  },
+  {
+    type: "custom",
+    title: "Sur mesure",
+    pitch: "Vos questions, vos réponses : une amitié, un voyage, une équipe, un bébé.",
+    source: "Vos questions",
+    slides: "1 slide par question",
+    tint: "bg-mint text-ink",
+    href: "/creer/sur-mesure",
+  },
+  {
+    type: "business",
+    title: "Mon entreprise",
+    pitch: "« Merci pour 2026 » : vos clients, vos commandes, votre best-seller.",
+    source: "Formulaire",
+    slides: "8 à 10 slides",
+    tint: "bg-violet text-ink",
+    href: "/creer/entreprise",
+  },
+  {
+    type: "couple_manual",
+    title: "Notre 2026",
+    pitch: "Sans WhatsApp : vos dates, vos photos, vos souvenirs.",
+    source: "Formulaire",
+    slides: "8 à 10 slides",
+    tint: "bg-brand text-white",
+    href: "/creer/notre-annee",
+  },
+  {
+    type: "organisation",
+    title: "Mon organisation",
+    pitch: "Église, école, association : l'année de la communauté + une carte par membre.",
+    source: "Formulaire + liste",
+    slides: "8 à 10 slides + cartes",
+    tint: "bg-sky text-ink",
+    href: "/creer/organisation",
+  },
+];

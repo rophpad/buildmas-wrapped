@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+@theme {
+  /* Wrap's own palette: warm coral on midnight ink, cream surfaces */
+  --color-brand: #ff5c39;
+  --color-brand-dark: #f04a27;
+  --color-brand-deep: #c8361a;
+  --color-brand-soft: #ffe6de;
+  --color-ink: #151334;
+  --color-muted: #666380;
+  --color-line: #ece3d6;
+  --color-surface: #faf5ee;
+  --color-canvas: #f1eadf;
+  --color-mint: #2fd4a0;
+  --color-sun: #ffc93c;
+  --color-violet: #8b7bff;
+  --color-sky: #4da3ff;
+  --color-pink: #ff8ac0;
+
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-dm-sans), system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgb(21 19 52 / 0.05), 0 2px 10px rgb(21 19 52 / 0.06);
+  --shadow-float: 0 12px 32px rgb(21 19 52 / 0.14), 0 2px 6px rgb(21 19 52 / 0.06);
+
+  --animate-fade-up: fade-up 0.4s ease-out both;
+  @keyframes fade-up {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  --animate-marquee: marquee 30s linear infinite;
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+}
+
+/* Headings: heavy, tight, sentence case */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+@utility bg-brand-gradient {
+  background-color: var(--color-brand);
+}
+
+@utility text-brand-gradient {
+  color: var(--color-brand-deep);
+}
+
+/* Small label pill ("Étape 1") */
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-primary {
+  background: var(--color-ink);
+  color: white;
+  &:hover:not(:disabled) {
+    background: #2a2759;
+  }
+}
+
+@utility btn-brand {
+  background: var(--color-brand);
+  color: white;
+  &:hover:not(:disabled) {
+    background: var(--color-brand-dark);
+  }
+}
+
+@utility btn-secondary {
+  background: white;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  &:hover:not(:disabled) {
+    background: var(--color-surface);
+  }
+}
+
+@utility btn-ghost {
+  background: transparent;
+  color: var(--color-ink);
+  &:hover:not(:disabled) {
+    background: rgb(21 19 52 / 0.06);
+  }
+}
+
+@utility card {
+  background: white;
+  border-radius: 1.25rem;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+/* Cream rounded panel that holds white cards */
+@utility panel {
+  background: var(--color-surface);
+  border-radius: 2rem;
+}
+
+@utility field {
+  width: 100%;
+  border-radius: 0.75rem;
+  background: white;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.95rem;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  outline: none;
+  transition: box-shadow 0.15s ease;
+  &:focus {
+    box-shadow: inset 0 0 0 2px var(--color-brand);
+  }
+  &:disabled {
+    background: var(--color-surface);
+    color: var(--color-muted);
+  }
+}
+
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: white;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+}
+
+::selection {
+  background: #ffd2c6;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
