@@ -18,7 +18,8 @@ export type MessageKind =
   | "document"
   | "location"
   | "contact"
-  | "deleted";
+  | "deleted"
+  | "other"; // written by WhatsApp, not by the person: a missed call, a poll, a message still on its way
 
 export type GroupEventKind = "joined" | "left" | "subject" | "created" | "icon";
 
@@ -129,6 +130,15 @@ const LEFT_OUT = /^(\S+\s+){1,4}(omise?s?|omitted)$/i;
 // …but not a person writing "j'ai omis", "it was omitted".
 const TYPED_OMIT = /(^|[\s'’])(ai|as|a|avons|avez|ont|avais|avait|été|être|have|has|had|was|were|is|are|been|be)\s+(omise?s?|omitted)$/i;
 
+// Lines WhatsApp writes itself: nothing in them was typed by the person.
+const OTHER_MARKERS = [
+  /^(appel (vocal|vidéo|video|de groupe)( de groupe)? manqué|missed (group )?(voice|video) call)/i,
+  /^(en attente de ce message|waiting for this message)/i,
+  /^(sondage|poll|événement|event)\s*:/i,
+  /^(message à vue unique|view once message)\.?$/i,
+  /^null$/i,
+];
+
 const ATTACHED = /^<(?:pièce jointe|attached)\s*:\s*([^>]+)>$/i;
 const ANDROID_ATTACHED = /^(\S+\.(jpe?g|png|webp|heic|mp4|mov|3gp|opus|ogg|m4a|mp3|aac|webp|pdf|docx?|xlsx?|vcf))\s+\((fichier joint|file attached)\)/i;
 const EDITED = /\s*<(ce message a été modifié|this message was edited|message modifié)>\s*$/i;
@@ -145,6 +155,53 @@ function attachedKind(name: string): MessageKind {
 }
 
 /** A line WhatsApp wrote in place of a photo or a file, not something the person typed. */
+/*
+ * The same markers wherever they stand in a message: next to a caption, inside
+ * angle brackets, after a file name. Found this way, they are cut out of the
+ * text so that "image", "omise" or "jpg" never count as words.
+ */
+const ATTACHED_ANY = /<\s*(?:pièce jointe|attached)\s*:\s*([^>]+)>/gi;
+const ANDROID_ATTACHED_ANY = /(\S+\.(?:jpe?g|png|webp|heic|mp4|mov|3gp|opus|ogg|m4a|mp3|aac|pdf|docx?|xlsx?|pptx?|zip|vcf))\s+\((?:fichier joint|file attached)\)/gi;
+const OMITTED_ANY =
+  /(^|[^\p{L}])<?\s*(image|photo|vidéo|video|note vidéo|audio|message vocal|note vocale|voice message|sticker|autocollant|gif|document|fichier multimédia|fichier|fiche contact|carte de contact|contact card|médias?|media|message à vue unique)\s+(?:omise?s?|omitted)\s*>?/giu;
+const EDITED_ANY = /<\s*(?:ce message a été modifié|this message was edited|message modifié)\s*>/gi;
+
+function omittedKind(noun: string): MessageKind {
+  const n = noun.toLowerCase();
+  if (n === "image" || n === "photo") return "photo";
+  if (n.includes("vid")) return "video";
+  if (n === "audio" || n.includes("voca") || n.includes("voice")) return "voice";
+  if (n === "sticker" || n === "autocollant") return "sticker";
+  if (n === "gif") return "gif";
+  if (n === "document" || n === "fichier") return "document";
+  if (n.includes("contact")) return "contact";
+  return "media";
+}
+
+/** Cuts every marker out of a message. `kind` is the first one found, or null when there is none. */
+function cutMarkers(body: string): { kind: MessageKind | null; text: string } {
+  let kind: MessageKind | null = null;
+  const found = (k: MessageKind) => {
+    kind ??= k;
+    return " ";
+  };
+  const lines = body.split("\n").map((line) => {
+    let file = false;
+    const rest = line
+      .replace(EDITED_ANY, " ")
+      .replace(ATTACHED_ANY, (_, name: string) => found(attachedKind(name)))
+      .replace(ANDROID_ATTACHED_ANY, (_, name: string) => found(attachedKind(name)))
+      .replace(OMITTED_ANY, (_, before: string, noun: string) => {
+        const k = omittedKind(noun);
+        if (k === "document") file = true;
+        return before + found(k);
+      });
+    // "Budget 2026.xlsx document omis": what stands before the marker is the file's name.
+    return file ? "" : rest;
+  });
+  return { kind, text: lines.join("\n").replace(/[ \t]+/g, " ").trim() };
+}
+
 function isPlaceholder(line: string) {
   if (ATTACHED.test(line) || ANDROID_ATTACHED.test(line)) return true;
   return /(omise?s?|omitted|absente?)\s*>?$/i.test(line) && classify(line) !== "text";
@@ -156,6 +213,8 @@ function isPlaceholder(line: string) {
  * the marker must never be read as words.
  */
 export function readBody(body: string): { kind: MessageKind; text: string } {
+  const cut = cutMarkers(body);
+  if (cut.kind) return { kind: cut.kind, text: cut.text };
   const lines = body.trim().split("\n").map((line) => line.trim());
   if (lines.length > 1) {
     const first = lines[0];
@@ -177,6 +236,7 @@ export function classify(body: string): MessageKind {
     if (marker.re.test(text)) return marker.kind;
   }
   if (LEFT_OUT.test(text) && !TYPED_OMIT.test(text)) return "media";
+  if (OTHER_MARKERS.some((re) => re.test(text))) return "other";
   return "text";
 }
 

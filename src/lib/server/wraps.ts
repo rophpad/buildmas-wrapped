@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { wraps } from "@/db/schema";
 import type { Gift, Wrap } from "@/lib/wrap/types";
 import { appUrl, MAX_DOCUMENT_BYTES } from "./config";
@@ -73,9 +73,18 @@ export async function upsertWrap(doc: Wrap) {
   return row;
 }
 
+/**
+ * Turns the share link on. The link is chosen inside the statement: two
+ * requests at once (a double tap) end with the same link, where reading the
+ * row first gave each its own and left the first one dead.
+ */
 export async function enableShare(row: WrapRow) {
-  const shareId = row.shareId ?? randomBytes(12).toString("base64url");
-  const [updated] = await db().update(wraps).set({ shareId, shareEnabled: true }).where(eq(wraps.id, row.id)).returning();
+  const fresh = randomBytes(12).toString("base64url");
+  const [updated] = await db()
+    .update(wraps)
+    .set({ shareId: sql`coalesce(${wraps.shareId}, ${fresh})`, shareEnabled: true })
+    .where(eq(wraps.id, row.id))
+    .returning();
   return updated;
 }
 

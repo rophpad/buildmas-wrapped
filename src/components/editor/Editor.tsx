@@ -239,17 +239,24 @@ export function Editor({ initial, server: initialServer }: Props) {
     }
   }
 
-  async function createShare(): Promise<string | null> {
-    try {
-      await saveToServer(wrap);
-      const response = await fetch(`/api/wraps/${wrap.id}/share`, { method: "POST" });
-      if (!response.ok) return null;
-      const { url } = (await response.json()) as { url: string };
-      setServer((s) => ({ ...s, shareUrl: url }));
-      return url;
-    } catch {
-      return null;
-    }
+  // One request at a time: a second tap waits for the first and gets the same link.
+  const sharing = useRef<Promise<string | null> | null>(null);
+  function createShare(): Promise<string | null> {
+    sharing.current ??= (async () => {
+      try {
+        await saveToServer(wrap);
+        const response = await fetch(`/api/wraps/${wrap.id}/share`, { method: "POST" });
+        if (!response.ok) return null;
+        const { url } = (await response.json()) as { url: string };
+        setServer((s) => ({ ...s, shareUrl: url }));
+        return url;
+      } catch {
+        return null;
+      } finally {
+        sharing.current = null;
+      }
+    })();
+    return sharing.current;
   }
 
   const panelProps = { wrap, slide, selected, paid, apply, select };

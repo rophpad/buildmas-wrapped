@@ -6,7 +6,9 @@ import {
   LAUGH_WORDS,
   LOVE_EMOJIS,
   LOVE_WORDS,
+  NOISE_WORD,
   NOT_EMOJI,
+  NOT_WORDS,
   STOP_WORDS,
 } from "./dictionaries";
 
@@ -467,6 +469,13 @@ function countWords(text: string) {
   return m ? m.length : 0;
 }
 
+/** A word someone meant: not a file type, not laughter, not a letter held down ("ouiiii"). */
+function isRealWord(word: string) {
+  const plain = normalize(word);
+  // The letters as typed: "créée" is a word, "ouiii" is not.
+  return !NOT_WORDS.has(plain) && !NOISE_WORD.test(plain) && !/(\p{L})\1\1/u.test(word);
+}
+
 function analyseText(text: string, a: Acc, allEmojis: Map<string, number>, allWords: Map<string, number>) {
   for (const match of text.matchAll(EMOJI_RE)) {
     const emoji = match[0].replace(/️/g, "");
@@ -494,6 +503,7 @@ function analyseText(text: string, a: Acc, allEmojis: Map<string, number>, allWo
     a.words++;
     if (word.length < 3) continue;
     if (STOP_WORDS.has(word) || STOP_WORDS.has(normalize(word))) continue;
+    if (!isRealWord(word)) continue;
     bump(a.words_, word);
     bump(allWords, word);
   }

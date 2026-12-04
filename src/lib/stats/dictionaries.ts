@@ -9,6 +9,12 @@ the and for are but not you all any can had her was one our out day get has him 
     .filter(Boolean),
 );
 
+/** Letters that are not words: file types and pieces of links left in a message. */
+export const NOT_WORDS = new Set("jpg jpeg png webp heic mp4 mov opus ogg mp3 m4a aac pdf docx xlsx pptx zip vcf http https www com html img vid aud ptt".split(" "));
+
+/** Laughter and noises, however long: "hahaha", "héhé", "mdrrr", "pff". */
+export const NOISE_WORD = /^(a?(ha)+h?|(ah)+a?|h?(eh)+e?|(he)+h?|(hi)+h?|(ho)+h?|mdr+|ptdr+|x+ptdr+|lo+l+|lmao+|kk+|jaja+|p+f+|m+h*m+|h+m+|a+h+|o+h+|e+u*h+|b+r+)$/;
+
 /** Phrases and emojis counted by the love counter (matched on lowercase, accent-free text). */
 export const LOVE_WORDS = [
   "je t'aime",

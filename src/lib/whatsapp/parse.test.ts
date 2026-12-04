@@ -126,7 +126,8 @@ Regardez la plage
 
   it("keeps the caption and drops the marker", () => {
     const chat = parseChat(CAPTIONS);
-    expect(chat.messages.map((m) => m.kind)).toEqual(["photo", "video", "media", "document", "text", "text"]);
+    expect(chat.messages.map((m) => m.kind)).toEqual(["photo", "video", "video", "document", "text", "text"]);
+    expect(chat.messages[2].text).toBe("");
     expect(chat.messages[0].text).toBe("Regardez la plage");
     expect(chat.messages[1].text).toBe("");
     expect(chat.messages[4].text).toBe("Désolé, j'ai omis");
@@ -137,6 +138,29 @@ Regardez la plage
     expect(chat.messages.map((m) => [m.kind, m.text])).toEqual([["media", "Notre plage"], ["photo", "Et la mienne"]]);
   });
 
+  it("cuts markers out wherever they stand", () => {
+    const chat = parseChat(`[12/03/2026 21:47:05] Awa: Belle soirée \u200e<pièce jointe : 00000012-PHOTO-2026-03-12.jpg>
+[12/03/2026 21:48:10] Koffi: \u200e<image omise>
+[12/03/2026 21:49:00] Koffi: Regardez \u200evidéo omise
+[12/03/2026 21:50:00] Awa: Appel vocal manqué
+[12/03/2026 21:51:00] Awa: SONDAGE :
+On mange où ?
+OPTION : Maquis (2 votes)
+[12/03/2026 21:52:00] Koffi: En attente de ce message
+[12/03/2026 21:53:00] Koffi: Soirée créée, ouiiii hahaha mdrrr`);
+    expect(chat.messages.map((m) => [m.kind, m.text])).toEqual([
+      ["photo", "Belle soirée"],
+      ["photo", ""],
+      ["video", "Regardez"],
+      ["other", ""],
+      ["other", ""],
+      ["other", ""],
+      ["text", "Soirée créée, ouiiii hahaha mdrrr"],
+    ]);
+    const stats = computeStats(chat, { mapping: ["awa", "koffi"], period: { from: "2026-01-01", to: "2026-12-31" } });
+    expect(stats.topWords.map((w) => w.label).sort()).toEqual(["belle", "créée", "regardez", "soirée"]);
+  });
+
   it("never counts the marker as a word", () => {
     const chat = parseChat(CAPTIONS);
     const stats = computeStats(chat, { mapping: ["awa", "koffi"], period: { from: "2026-01-01", to: "2026-12-31" } });
@@ -145,7 +169,7 @@ Regardez la plage
     expect(words).not.toContain("omise");
     expect(words).not.toContain("omis");
     expect(words).not.toContain("image");
-    expect(stats.media).toMatchObject({ photos: 1, videos: 1, media: 2 });
+    expect(stats.media).toMatchObject({ photos: 1, videos: 2, media: 1 });
   });
 });
 

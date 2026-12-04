@@ -41,6 +41,7 @@ export function ExportDialog({ wrap, paid, unlocked, subscribedUntil, signedIn, 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [link, setLink] = useState(shareUrl);
+  const [creating, setCreating] = useState(false);
   // Open on the format that is already paid for.
   const [tab, setTab] = useState<ExportFormat>(!paid && unlocked.length === 1 ? unlocked[0] : "images");
   const [unlocking, setUnlocking] = useState<ExportFormat | null>(null);
@@ -211,15 +212,21 @@ export function ExportDialog({ wrap, paid, unlocked, subscribedUntil, signedIn, 
                   <button
                     type="button"
                     className="btn btn-secondary mt-3 w-full py-2.5"
+                    disabled={creating}
                     onClick={async () => {
+                      if (creating) return;
+                      setCreating(true);
+                      setMessage(null);
                       const url = await onCreateShare();
+                      setCreating(false);
                       if (url) {
                         setLink(url);
                         track("share_link_created");
                       } else setMessage("Le lien n'a pas pu être créé. Réessayez.");
                     }}
                   >
-                    Créer le lien
+                    {creating && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                    {creating ? "Création du lien…" : "Créer le lien"}
                   </button>
                 )}
               </div>
