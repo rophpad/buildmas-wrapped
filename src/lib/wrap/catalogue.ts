@@ -49,6 +49,15 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/basket",
   },
   {
+    type: "solo",
+    title: "Mon année à moi",
+    pitch: "Vos livres, vos films, vos voyages, vos séances de sport : votre année, racontée par vous.",
+    source: "Formulaire",
+    slides: "6 à 16 slides",
+    tint: "bg-violet text-white",
+    href: "/creer/mon-annee",
+  },
+  {
     type: "custom",
     title: "Sur mesure",
     pitch: "Vos questions, vos réponses : une amitié, un voyage, une équipe, un bébé.",

@@ -41,7 +41,7 @@ export default function Home() {
             racontée en stories.
           </h1>
           <p className="mx-auto mt-5 max-w-md text-[15px] font-medium text-ink/80">
-            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre saison de basket, de votre année de code ou de votre entreprise, fait avec vos vrais chiffres.
+            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre saison de basket, de votre entreprise ou de votre année à vous, fait avec vos vrais chiffres.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link href="/creer" className="btn btn-primary px-5 py-3.5">

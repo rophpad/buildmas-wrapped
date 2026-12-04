@@ -62,7 +62,7 @@ export function SiteFooter() {
             Votre année en stories, faites avec vos vrais chiffres. Sans IA : tout est calculé sur votre téléphone.
           </p>
         </div>
-        <FooterColumn title="Créer" links={[["/creer/whatsapp?type=couple", "Wrap couple"], ["/creer/whatsapp?type=group", "Wrap groupe"], ["/creer/basket", "Wrap basketteur"], ["/creer/github", "Wrap GitHub"], ["/creer", "Tous les types"]]} />
+        <FooterColumn title="Créer" links={[["/creer/whatsapp?type=couple", "Wrap couple"], ["/creer/whatsapp?type=group", "Wrap groupe"], ["/creer/basket", "Wrap basketteur"], ["/creer/mon-annee", "Mon année à moi"], ["/creer/github", "Wrap GitHub"], ["/creer", "Tous les types"]]} />
         <FooterColumn title="Aide" links={[["/guide-whatsapp", "Exporter une discussion"], ["/confidentialite", "Confidentialité"], ["/#prix", "Prix"]]} />
         <FooterColumn title="Compte" links={[["/mes-wraps", "Mes Wraps"], ["/compte", "Mon compte"]]} />
       </div>

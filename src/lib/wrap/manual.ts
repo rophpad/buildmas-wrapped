@@ -7,12 +7,13 @@ import type { Element, Fact, Slide, TextElement, Wrap } from "./types";
 
 /*
  * Wraps made from a form instead of a chat: "Sur mesure", "Mon entreprise",
- * "Notre 2026" and "Mon organisation". Each has a form description (`FORMS`)
+ * "Notre 2026", "Mon organisation" and "Mon année à moi". Each has a form
+ * description (`FORMS`)
  * and a builder that turns the answers into slides. Nothing here guesses or
  * writes for the user: the slides only show what was typed.
  */
 
-export type ManualKind = "custom" | "business" | "couple_manual" | "organisation";
+export type ManualKind = "custom" | "business" | "couple_manual" | "organisation" | "solo";
 export type Row = Record<string, string>;
 export type FormValues = Record<string, string | Row[]>;
 
@@ -316,6 +317,86 @@ function buildOrganisation(v: FormValues, deck: Deck) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Mon année à moi                                                      */
+/* ------------------------------------------------------------------ */
+
+/** How often something happened, from its count over the year. Empty when it is too rare to say. */
+function pace(count: number) {
+  if (count >= 52) return `Soit ${formatNumber(count / 52)} par semaine, toute l'année.`;
+  if (count >= 12) return `Soit ${formatNumber(count / 12)} par mois, toute l'année.`;
+  return "";
+}
+
+const plural = (count: number, one: string, many: string) => (count > 1 ? many : one);
+
+/** One person's year, told by themselves: what they read, watched, visited, and how much they moved. */
+function buildSolo(v: FormValues, deck: Deck) {
+  const name = str(v, "name") || "Moi";
+  const books = toNumber(str(v, "books"));
+  const films = toNumber(str(v, "films"));
+  const workouts = toNumber(str(v, "workouts"));
+  const sport = str(v, "sport");
+  const trips = list(v, "trips", "place");
+  const counts = list(v, "counts", "label").filter((row) => row.value?.trim());
+
+  // A stock photo sits behind each of the four figures; the cover and the travel memory keep the person's own.
+  const photos = STOCK.solo;
+  deck.add("solo/cover", cover(`Mon ${YEAR}`, name, "arch", "star", str(v, "photo"), str(v, "word"), `Mon année ${YEAR}, rien qu'à moi.`));
+
+  if (books) {
+    deck.photo("solo/books", number("Lecture", "Cette année, j'ai lu", formatNumber(books), plural(books, "livre", "livres"), pace(books), "📚"), photos.books);
+    deck.fact("books", plural(books, "livre lu", "livres lus"), formatNumber(books), "📚");
+  }
+  if (str(v, "bestBook")) deck.add("solo/book", words("Coup de cœur", "Mon livre de l'année", str(v, "bestBook"), str(v, "bookNote")));
+
+  if (films) {
+    deck.photo("solo/films", number("Écrans", "J'ai regardé", formatNumber(films), plural(films, "film", "films"), pace(films), "🎬"), photos.films);
+    deck.fact("films", plural(films, "film vu", "films vus"), formatNumber(films), "🎬");
+  }
+  if (str(v, "bestFilm")) deck.add("solo/film", words("Coup de cœur", "Mon film de l'année", str(v, "bestFilm"), str(v, "filmNote")));
+  if (str(v, "series")) deck.add("solo/series", words("Série", "La série que j'ai dévorée", str(v, "series"), ""));
+
+  if (trips.length === 1) {
+    deck.photo("solo/trips", words("Voyage", "Mon voyage de l'année", trips[0].place.trim(), trips[0].when?.trim() ?? ""), photos.trips);
+  } else if (trips.length >= 2) {
+    const more = trips.length > 5 ? `Et ${trips.length - 5} de plus.` : "";
+    deck.photo("solo/trips", listing("Voyages", `${trips.length} destinations`, trips.map((row) => ({ label: row.when?.trim() ? `${row.place.trim()} · ${row.when.trim()}` : row.place.trim() })), more), photos.trips);
+  }
+  if (trips.length) deck.fact("trips", plural(trips.length, "destination", "destinations"), formatNumber(trips.length), "✈️");
+  if (str(v, "tripMemory") || str(v, "tripPhoto")) {
+    const memory = str(v, "tripMemory");
+    if (str(v, "tripPhoto")) deck.add("solo/trip", cover("Souvenir", "Mon plus beau voyage", "arch", "star", str(v, "tripPhoto"), "", memory));
+    else deck.add("solo/trip", words("Souvenir", "Mon plus beau voyage", memory, ""));
+  }
+
+  if (workouts) {
+    deck.photo("solo/sport", number(sport || "Sport", "J'ai bougé", formatNumber(workouts), plural(workouts, "séance", "séances"), pace(workouts), "💪"), photos.sport);
+    deck.fact("workouts", plural(workouts, "séance de sport", "séances de sport"), formatNumber(workouts), "💪");
+  }
+  if (str(v, "record")) deck.add("solo/record", words("Record", "Mon record de l'année", str(v, "record"), ""));
+
+  counts.slice(0, 4).forEach((row, i) => {
+    deck.add("solo/count", number(`${YEAR} en chiffres`, row.title?.trim() || "Et aussi", shown(row.value), row.label.trim(), row.note?.trim() ?? ""));
+    deck.fact(`count.${i}`, row.label.trim(), shown(row.value), "✨");
+  });
+  if (str(v, "song")) deck.add("solo/song", words("Musique", "Ma chanson de l'année", str(v, "song"), ""));
+  if (str(v, "proud")) deck.add("solo/proud", words("Fierté", "Ce que je retiens", str(v, "proud"), ""));
+
+  // The whole year on one slide, the one to share: only with two figures or more.
+  const recap = [
+    books && { value: formatNumber(books), label: plural(books, "livre", "livres") },
+    films && { value: formatNumber(films), label: plural(films, "film", "films") },
+    trips.length > 0 && { value: formatNumber(trips.length), label: plural(trips.length, "voyage", "voyages") },
+    workouts && { value: formatNumber(workouts), label: plural(workouts, "séance de sport", "séances de sport") },
+  ].filter(Boolean) as { value: string; label: string }[];
+  if (recap.length >= 2) deck.add("solo/recap", listing("En bref", `Mon ${YEAR}`, recap, ""));
+
+  if (str(v, "wish")) deck.add("solo/wish", words(String(YEAR + 1), "Pour l'année prochaine", str(v, "wish"), ""));
+  deck.add("solo/closing", closing(name, `À ${YEAR + 1} !`, "emoji:🥂", "", `C'était mon ${YEAR}.`));
+  return name;
+}
+
+/* ------------------------------------------------------------------ */
 /* Entry point                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -324,6 +405,7 @@ const BUILDERS: Record<ManualKind, (values: FormValues, deck: Deck) => string> =
   business: buildBusiness,
   couple_manual: buildCouple,
   organisation: buildOrganisation,
+  solo: buildSolo,
 };
 
 export function generateManualWrap(input: { id: string; kind: ManualKind; values: FormValues; themeId?: string }): Wrap {
@@ -644,6 +726,115 @@ export const FORMS: Record<ManualKind, FormSpec> = {
         { name: "Fifamè", role: "Soprano, 3 ans parmi nous", note: "Toujours la première arrivée.", photo: photoUrl("photo-1494790108377-be9c29b29330") },
         { name: "Bio", role: "Chef de chœur", note: "Merci pour ta patience et ton oreille.", photo: photoUrl("photo-1507003211169-0a1dd7228f2d") },
       ],
+    },
+  },
+
+  solo: {
+    kind: "solo",
+    title: "Votre année à vous",
+    intro: "Vos livres, vos films, vos voyages, votre sport. Remplissez ce que vous voulez : les cases vides sont ignorées.",
+    sections: [
+      {
+        title: "Vous",
+        fields: [
+          { key: "name", kind: "text", label: "Prénom ou surnom", placeholder: "Inès", required: true, maxLength: 30 },
+          { key: "word", kind: "text", label: "Votre année en un mot (facultatif)", placeholder: "Recommencer", maxLength: 30 },
+          { key: "photo", kind: "photo", label: "Une photo de vous (facultatif)" },
+        ],
+      },
+      {
+        title: "Livres",
+        fields: [
+          { key: "books", kind: "number", label: "Livres lus", placeholder: "12" },
+          { key: "bestBook", kind: "text", label: "Votre livre de l'année", placeholder: "Les Impatientes, Djaïli Amadou Amal", maxLength: 80 },
+          { key: "bookNote", kind: "text", label: "Une phrase sur ce livre (facultatif)", placeholder: "Lu en deux nuits.", maxLength: 100 },
+        ],
+      },
+      {
+        title: "Films et séries",
+        fields: [
+          { key: "films", kind: "number", label: "Films vus", placeholder: "34" },
+          { key: "bestFilm", kind: "text", label: "Votre film de l'année", placeholder: "Dahomey, Mati Diop", maxLength: 80 },
+          { key: "filmNote", kind: "text", label: "Une phrase sur ce film (facultatif)", placeholder: "Vu deux fois au cinéma.", maxLength: 100 },
+          { key: "series", kind: "text", label: "La série que vous avez dévorée", placeholder: "Blood & Water", maxLength: 60 },
+        ],
+      },
+      {
+        title: "Voyages",
+        fields: [
+          {
+            key: "trips",
+            kind: "list",
+            label: "Vos destinations",
+            hint: "Une ville, un pays, un week-end : tout compte.",
+            max: 8,
+            addLabel: "Ajouter une destination",
+            columns: [
+              { key: "place", kind: "text", label: "Où ?", placeholder: "Grand-Popo" },
+              { key: "when", kind: "text", label: "Quand ? (facultatif)", placeholder: "août" },
+            ],
+          },
+          { key: "tripMemory", kind: "textarea", label: "Votre plus beau souvenir de voyage", placeholder: "Le lever du soleil sur la lagune.", maxLength: 180 },
+          { key: "tripPhoto", kind: "photo", label: "Photo de ce voyage (facultatif)" },
+        ],
+      },
+      {
+        title: "Sport",
+        fields: [
+          { key: "workouts", kind: "number", label: "Séances de sport", placeholder: "96" },
+          { key: "sport", kind: "text", label: "Quel sport ? (facultatif)", placeholder: "Salle de sport", maxLength: 30 },
+          { key: "record", kind: "text", label: "Votre record de l'année", placeholder: "10 km en 58 minutes", maxLength: 80 },
+        ],
+      },
+      {
+        title: "Et aussi",
+        text: "Tout ce qui a compté et qui n'entre pas dans une case.",
+        fields: [
+          {
+            key: "counts",
+            kind: "list",
+            label: "D'autres chiffres (facultatif)",
+            max: 4,
+            addLabel: "Ajouter un chiffre",
+            columns: [
+              { key: "value", kind: "text", label: "Chiffre", placeholder: "7" },
+              { key: "label", kind: "text", label: "Quoi ?", placeholder: "concerts" },
+              { key: "note", kind: "text", label: "Une phrase (facultatif)", placeholder: "Dont un sous la pluie." },
+            ],
+            suggestions: [{ label: "concerts" }, { label: "nouveaux restaurants" }, { label: "plats cuisinés pour la première fois" }, { label: "siestes assumées" }],
+          },
+          { key: "song", kind: "text", label: "Votre chanson de l'année", placeholder: "Calm Down, Rema", maxLength: 60 },
+          { key: "proud", kind: "textarea", label: "Ce que vous retenez de cette année", placeholder: "J'ai enfin osé changer de travail.", maxLength: 180 },
+          { key: "wish", kind: "textarea", label: "Un souhait pour 2027", placeholder: "Courir un semi-marathon.", maxLength: 160 },
+        ],
+      },
+    ],
+    sample: {
+      name: "Inès",
+      word: "Recommencer",
+      photo: photoUrl("photo-1494790108377-be9c29b29330"),
+      books: "12",
+      bestBook: "Les Impatientes, Djaïli Amadou Amal",
+      bookNote: "Lu en deux nuits, relu en novembre.",
+      films: "34",
+      bestFilm: "Dahomey, Mati Diop",
+      filmNote: "Vu deux fois au cinéma.",
+      series: "Blood & Water",
+      trips: [
+        { place: "Grand-Popo", when: "février" },
+        { place: "Lomé", when: "avril" },
+        { place: "Abidjan", when: "août" },
+        { place: "Natitingou", when: "décembre" },
+      ],
+      tripMemory: "Le lever du soleil sur la lagune, à Grand-Popo.",
+      tripPhoto: photoUrl("photo-1511632765486-a01980e01a18"),
+      workouts: "96",
+      sport: "Salle de sport",
+      record: "10 km en 58 minutes",
+      counts: [{ value: "7", label: "concerts", note: "Dont un sous la pluie." }],
+      song: "Calm Down, Rema",
+      proud: "J'ai enfin osé changer de travail.",
+      wish: "Courir un semi-marathon.",
     },
   },
 };

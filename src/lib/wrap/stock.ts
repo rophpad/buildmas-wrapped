@@ -14,6 +14,10 @@
  *   business-orders  photo-1673257042269-439bef5e9002
  *   business-team    photo-1630510590497-e69fac21bfbd
  *   business-thanks  photo-1646993502506-1123ab28fd78
+ *   solo-books       photo-1535905557558-afc4877a26fc
+ *   solo-films       photo-1774619755413-7c31ab3aabc3
+ *   solo-trips       photo-1545132147-d037e6c54cfd
+ *   solo-sport       photo-1576678927484-cc907957088c
  */
 const at = (name: string) => `/photos/${name}.jpg`;
 
@@ -30,6 +34,12 @@ export const STOCK = {
     orders: at("business-orders"),
     team: at("business-team"),
     thanks: at("business-thanks"),
+  },
+  solo: {
+    books: at("solo-books"),
+    films: at("solo-films"),
+    trips: at("solo-trips"),
+    sport: at("solo-sport"),
   },
 };
 
