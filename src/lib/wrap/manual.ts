@@ -63,7 +63,7 @@ function list(values: FormValues, key: string, needs: string) {
 /* Slide templates                                                      */
 /* ------------------------------------------------------------------ */
 
-const present = (elements: (Element | null | false | "" | undefined)[]) => elements.filter(Boolean) as Element[];
+export const present = (elements: (Element | null | false | "" | undefined)[]) => elements.filter(Boolean) as Element[];
 
 function cover(kick: string, title: string, mask: "circle" | "arch" | "blob", stickerId: string, url: string, note: string, text: string) {
   return present([
@@ -75,7 +75,7 @@ function cover(kick: string, title: string, mask: "circle" | "arch" | "blob", st
   ]);
 }
 
-function number(kick: string, title: string, value: string, unit: string, text: string, emoji?: string) {
+export function number(kick: string, title: string, value: string, unit: string, text: string, emoji?: string) {
   return present([
     kicker(kick),
     headline(title),
@@ -87,7 +87,7 @@ function number(kick: string, title: string, value: string, unit: string, text: 
 }
 
 /** Words on a colored card, roughly centered whatever their length. */
-function words(kick: string, title: string, value: string, text: string) {
+export function words(kick: string, title: string, value: string, text: string) {
   const top = 720;
   const height = 600;
   const width = INNER - 120;
@@ -108,15 +108,15 @@ function words(kick: string, title: string, value: string, text: string) {
   return present([kicker(kick), headline(title), card(M, top, INNER, height, "$accent", "out"), inner, text && body(text)]);
 }
 
-function listing(kick: string, title: string, items: { value?: string; label: string }[], text: string) {
+export function listing(kick: string, title: string, items: { value?: string; label: string }[], text: string) {
   return present([kicker(kick), headline(title), ...rows(items, 700, text ? 680 : 960), text && body(text)]);
 }
 
-function ranking(kick: string, title: string, dataKey: string, text: string) {
+export function ranking(kick: string, title: string, dataKey: string, text: string) {
   return present([kicker(kick), headline(title), chart("ranking", dataKey, M, 700, INNER, 680), text && body(text)]);
 }
 
-function bars(kick: string, title: string, dataKey: string, text: string) {
+export function bars(kick: string, title: string, dataKey: string, text: string) {
   return present([
     kicker(kick),
     headline(title, 300, 200),
@@ -130,7 +130,7 @@ function closing(kick: string, title: string, stickerId: string, url: string, te
   return present([kicker(kick), headline(title, 300, 200), ...portrait("circle", stickerId, url, 700, 540), text && body(text, 1340, 54, 380)]);
 }
 
-class Deck {
+export class Deck {
   slides: Slide[] = [];
   data: Record<string, Counted[]> = {};
   facts: Fact[] = [];

@@ -31,6 +31,15 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/whatsapp?type=group",
   },
   {
+    type: "github",
+    title: "GitHub",
+    pitch: "Votre année de code sans filtre : séries, commits de nuit, duel entre devs, et la part de l'IA.",
+    source: "Nom d'utilisateur GitHub",
+    slides: "8 à 14 slides",
+    tint: "bg-ink text-white",
+    href: "/creer/github",
+  },
+  {
     type: "custom",
     title: "Sur mesure",
     pitch: "Vos questions, vos réponses : une amitié, un voyage, une équipe, un bébé.",

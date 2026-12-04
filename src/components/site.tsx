@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { AccountLink } from "./AccountLink";
 import { Logo, Wordmark } from "./brand";
 
 const NAV = [
@@ -34,6 +35,7 @@ export function SiteHeader({ tone = "light" }: { tone?: "light" | "brand" }) {
           >
             Mes Wraps
           </Link>
+          <AccountLink brand={brand} />
           <Link href="/creer" className="btn btn-primary ml-1" aria-label="Créer un Wrap">
             <span className="sm:hidden">Créer</span>
             <span className="hidden sm:inline">Créer un Wrap</span>

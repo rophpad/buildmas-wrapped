@@ -681,6 +681,68 @@ function ChartNode({ el, ctx, data }: { el: ChartElement; ctx: Ctx; data: { labe
     );
   }
 
+  if (el.chart === "heatmap") {
+    // Twelve small calendars; weeks start on Monday.
+    const months = new Map<string, { day: number; value: number }[]>();
+    for (const d of data) {
+      const key = d.label.slice(0, 7);
+      const list = months.get(key) ?? [];
+      list.push({ day: Number(d.label.slice(8, 10)), value: d.value });
+      months.set(key, list);
+    }
+    const keys = [...months.keys()].sort().slice(0, 12);
+    const gapX = 36;
+    const gapY = 26;
+    const labelH = 46;
+    const gap = 6;
+    // Three or four months per row: whichever leaves the largest squares.
+    const layout = (cols: number) => {
+      const rowsCount = Math.ceil(keys.length / cols);
+      const blockW = (el.w - gapX * (cols - 1)) / cols;
+      const blockH = (el.h - gapY * (rowsCount - 1)) / rowsCount;
+      return { cols, blockW, blockH, cell: Math.floor(Math.min((blockW - gap * 6) / 7, (blockH - labelH - gap * 5) / 6)) };
+    };
+    const { cols, blockW, blockH, cell } = [layout(3), layout(4)].sort((a, b) => b.cell - a.cell)[0];
+    const gridW = cell * 7 + gap * 6;
+    // Four shades by quartile of the active days, so one record day does not dim all the others.
+    const active = data.map((d) => d.value).filter((value) => value > 0).sort((x, y) => x - y);
+    const cuts = [0.25, 0.5, 0.75].map((q) => active[Math.floor(q * active.length)] ?? 0);
+    const level = (value: number) => (value <= 0 ? 0 : 1 + cuts.filter((cut) => value > cut).length);
+    const opacities = [0.12, 0.35, 0.55, 0.78, 1];
+    return (
+      <Group>
+        {keys.map((key, index) => {
+          const [year, month] = key.split("-").map(Number);
+          // Monday = 0.
+          const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+          const bx = (index % cols) * (blockW + gapX) + (blockW - gridW) / 2;
+          const by = Math.floor(index / cols) * (blockH + gapY);
+          return (
+            <Group key={key} x={bx} y={by}>
+              <Text x={0} y={0} width={gridW} text={up(MONTH_SHORT[month - 1] ?? "")} fontFamily={body} fontStyle="700" fontSize={30} fill={c2} opacity={0.7} />
+              {(months.get(key) ?? []).map((d) => {
+                const slot = offset + d.day - 1;
+                const lv = level(d.value);
+                return (
+                  <Rect
+                    key={d.day}
+                    x={(slot % 7) * (cell + gap)}
+                    y={labelH + Math.floor(slot / 7) * (cell + gap)}
+                    width={cell}
+                    height={cell}
+                    cornerRadius={Math.max(4, cell * 0.22)}
+                    fill={lv === 0 ? c0 : c1}
+                    opacity={opacities[lv]}
+                  />
+                );
+              })}
+            </Group>
+          );
+        })}
+      </Group>
+    );
+  }
+
   if (el.chart === "split") {
     const [a, b] = data;
     const total = Math.max(1, a.value + (b?.value ?? 0));
@@ -708,6 +770,8 @@ function ChartNode({ el, ctx, data }: { el: ChartElement; ctx: Ctx; data: { labe
   }
   return null;
 }
+
+const MONTH_SHORT = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
 
 /** Black or white, whichever reads on this color. */
 function onColor(hex: string) {
@@ -775,6 +839,15 @@ function Pattern({ kind, ink, soft, accent, palette, seed }: { kind: string; ink
       }
     } else if (kind === "snow") {
       for (let i = 0; i < 70; i++) out.push(<Circle key={i} x={rand() * CANVAS_W} y={rand() * CANVAS_H} radius={4 + rand() * 9} fill="#FFFFFF" opacity={0.35 + rand() * 0.3} />);
+    } else if (kind === "cells") {
+      // A loose contribution graph: a few squares lit along a grid.
+      for (let y = 30; y < CANVAS_H; y += 68) {
+        for (let x = 30; x < CANVAS_W; x += 68) {
+          const roll = rand();
+          if (roll < 0.86) continue;
+          out.push(<Rect key={`${x}-${y}`} x={x} y={y} width={52} height={52} cornerRadius={10} fill={roll > 0.95 ? accent : ink} opacity={roll > 0.95 ? 0.16 : 0.06} />);
+        }
+      }
     } else if (kind === "grid") {
       for (let x = 0; x <= CANVAS_W; x += 120) out.push(<Line key={`v${x}`} points={[x, 0, x, CANVAS_H]} stroke={ink} strokeWidth={2} opacity={0.08} />);
       for (let y = 0; y <= CANVAS_H; y += 120) out.push(<Line key={`h${y}`} points={[0, y, CANVAS_W, y]} stroke={ink} strokeWidth={2} opacity={0.08} />);
@@ -867,6 +940,18 @@ function Chrome({ ctx, title, watermark }: { ctx: Ctx; title: string; watermark:
     );
   }
 
+  // The GitHub styles sit in a code window: a title bar with its three dots.
+  const windowBar =
+    ctx.theme.look === "code" ? (
+      <Group listening={false}>
+        <Rect width={CANVAS_W} height={112} fill={ctx.color("$card")} />
+        {["#FF5F57", "#FEBC2E", "#28C840"].map((fill, i) => (
+          <Circle key={fill} x={66 + i * 46} y={56} radius={15} fill={fill} />
+        ))}
+        <Text x={220} y={38} width={CANVAS_W - 440} align="center" text={title} fontFamily={display} fontStyle="500" fontSize={32} fill={ctx.color("$cardInk")} opacity={0.7} wrap="none" ellipsis />
+      </Group>
+    ) : null;
+
   if (watermark === "full") {
     const text = `✦ ${CREDIT}`;
     const size = 36;
@@ -874,10 +959,22 @@ function Chrome({ ctx, title, watermark }: { ctx: Ctx; title: string; watermark:
     const w = m.maxLine + 64;
     const h = size + 40;
     return (
-      <Group x={(CANVAS_W - w) / 2} y={CANVAS_H - h - 70} listening={false}>
-        <Rect width={w} height={h} cornerRadius={h / 2} fill={ink} />
-        <Text x={0} y={20} width={w} align="center" text={text} fontFamily={body} fontStyle="600" fontSize={size} fill={ctx.color("$bg")} />
-      </Group>
+      <>
+        {windowBar}
+        <Group x={(CANVAS_W - w) / 2} y={CANVAS_H - h - 70} listening={false}>
+          <Rect width={w} height={h} cornerRadius={h / 2} fill={ink} />
+          <Text x={0} y={20} width={w} align="center" text={text} fontFamily={body} fontStyle="600" fontSize={size} fill={ctx.color("$bg")} />
+        </Group>
+      </>
+    );
+  }
+
+  if (windowBar) {
+    return (
+      <>
+        {windowBar}
+        {watermark === "credit" && <Text x={90} y={1836} width={CANVAS_W - 180} align="center" text="$ fait avec wrapcraft" fontFamily={display} fontStyle="500" fontSize={26} fill={ink} opacity={0.55} listening={false} />}
+      </>
     );
   }
 

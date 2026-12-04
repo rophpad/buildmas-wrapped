@@ -17,13 +17,13 @@ export function EditorLoader({ params }: { params: Promise<{ id: string }> }) {
     let alive = true;
     (async () => {
       const local = await getLocalWrap(id);
-      let server: ServerState = { exists: false, paid: false, subscribedUntil: null, canEdit: true, shareUrl: null };
+      let server: ServerState = { exists: false, paid: false, subscribedUntil: null, signedIn: false, credits: 0, unlocked: [], canEdit: true, shareUrl: null };
       let remote: Wrap | null = null;
       try {
         const response = await fetch(`/api/wraps/${id}`, { cache: "no-store" });
         if (response.ok) {
           const json = (await response.json()) as ServerState & { document: Wrap | null };
-          server = { exists: json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, canEdit: json.canEdit, shareUrl: json.shareUrl };
+          server = { exists: json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, signedIn: !!json.signedIn, credits: json.credits ?? 0, unlocked: json.unlocked ?? [], canEdit: json.canEdit, shareUrl: json.shareUrl };
           remote = json.document;
         }
       } catch {

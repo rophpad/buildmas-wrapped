@@ -96,9 +96,9 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-/** Shares images with the Web Share API (WhatsApp, Instagram…). Returns false if unsupported. */
+/** Shares images or a video with the Web Share API (WhatsApp, Instagram…). Returns false if unsupported. */
 export async function shareFiles(files: { name: string; blob: Blob }[], title: string) {
-  const asFiles = files.map((f) => new File([f.blob], f.name, { type: "image/png" }));
+  const asFiles = files.map((f) => new File([f.blob], f.name, { type: f.blob.type || "image/png" }));
   if (typeof navigator === "undefined" || !navigator.canShare?.({ files: asFiles })) return false;
   try {
     await navigator.share({ files: asFiles, title });

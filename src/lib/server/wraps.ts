@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { wraps } from "@/db/schema";
 import type { Gift, Wrap } from "@/lib/wrap/types";
 import { appUrl, MAX_DOCUMENT_BYTES } from "./config";
+import { accountState } from "./credits";
 import { db } from "./db";
 import { currentUser, getSession, rememberDraft } from "./session";
 import { UUID } from "./validation";
@@ -27,17 +28,16 @@ export function shareUrl(row: Pick<WrapRow, "shareId" | "shareEnabled">) {
 }
 
 /**
- * What the editor needs to know. `paid` means this browser's account has a
- * running subscription: exports and share links are open. `subscribedUntil`
- * stays set after it runs out, so the editor can offer to renew.
+ * What the editor needs to know. `unlocked` lists the formats of this wrap
+ * paid for with credits; `credits` is what the signed-in account has left.
+ * `paid` means the account still has a subscription sold before credits:
+ * everything is open without spending any.
  */
 export async function stateFor(row: WrapRow | null) {
-  const until = (await currentUser())?.subscribedUntil ?? null;
-  const subscribed = !!until && until.getTime() > Date.now();
-  const subscribedUntil = until?.toISOString() ?? null;
-  if (!row) return { exists: false, paid: subscribed, subscribedUntil, canEdit: true, shareUrl: null };
+  const { signedIn, credits, subscribed, subscribedUntil } = accountState(await currentUser());
+  if (!row) return { exists: false, paid: subscribed, subscribedUntil, signedIn, credits, unlocked: [], canEdit: true, shareUrl: null };
   const canEdit = await canEditWrap(row);
-  return { exists: true, paid: canEdit && subscribed, subscribedUntil, canEdit, shareUrl: canEdit ? shareUrl(row) : null };
+  return { exists: true, paid: canEdit && subscribed, subscribedUntil, signedIn, credits, unlocked: canEdit ? row.unlocked : [], canEdit, shareUrl: canEdit ? shareUrl(row) : null };
 }
 
 /** Checks a document sent by the browser before it is stored. */

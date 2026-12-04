@@ -3,9 +3,9 @@ import type { ChatStats, Counted } from "@/lib/stats/compute";
 export const CANVAS_W = 1080;
 export const CANVAS_H = 1920;
 
-export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom";
+export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github";
 
-export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter";
+export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono";
 
 /**
  * Colors are either a hex value or a theme token ("$ink", "$bg", "$accent",
@@ -83,7 +83,8 @@ export type ShapeElement = Base & {
   bubble?: "in" | "out";
 };
 
-export type ChartKind = "bar" | "hours" | "ranking" | "emoji-cloud" | "split";
+/** "heatmap" draws a year of days (labels "YYYY-MM-DD") as twelve small month calendars. */
+export type ChartKind = "bar" | "hours" | "ranking" | "emoji-cloud" | "split" | "heatmap";
 
 export type ChartElement = Base & {
   kind: "chart";
@@ -97,7 +98,7 @@ export type ChartElement = Base & {
 
 export type Element = TextElement | ImageElement | StickerElement | ShapeElement | ChartElement;
 
-export type BackgroundPattern = "none" | "dots" | "rays" | "lines" | "snow" | "wax" | "grid" | "waves" | "chat" | "blobs" | "confetti";
+export type BackgroundPattern = "none" | "dots" | "rays" | "lines" | "snow" | "wax" | "grid" | "waves" | "chat" | "blobs" | "confetti" | "cells";
 
 export type Slide = {
   id: string;

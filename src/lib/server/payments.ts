@@ -1,19 +1,21 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { payments, users, wraps } from "@/db/schema";
-import { SUBSCRIPTION } from "@/lib/pricing";
+import { type CreditPack, LEGACY_SUBSCRIPTION } from "@/lib/pricing";
 import { getSale, initCheckout, isPaidStatus } from "./chariow";
 import { appUrl, requireEnv } from "./config";
+import { addCredits } from "./credits";
 import { db } from "./db";
 import { DEV_SALE_PREFIX, devFallback } from "./dev";
-import { sendPaidEmail } from "./email";
+import { sendCreditsEmail } from "./email";
 import { createMagicLink } from "./magic-link";
 import { userForEmail } from "./session";
 import { UUID } from "./validation";
 import { findWrap } from "./wraps";
 
 export type CheckoutDetails = {
-  /** The wrap being exported, if the payment started from the editor. */
+  pack: CreditPack;
+  /** The wrap being exported, if the payment started from the editor: the buyer is sent back to it. */
   wrapId?: string;
   email: string;
   firstName: string;
@@ -37,17 +39,7 @@ export function returnUrl(paymentId: string) {
   return appUrl(`/paiement/retour?p=${encodeURIComponent(paymentId)}`);
 }
 
-/** Adds one period to the subscription, starting from its current end if it is still running. */
-async function extendSubscription(userId: string) {
-  const [user] = await db()
-    .update(users)
-    .set({ subscribedUntil: sql`greatest(coalesce(${users.subscribedUntil}, now()), now()) + make_interval(days => ${SUBSCRIPTION.days}::int)` })
-    .where(eq(users.id, userId))
-    .returning();
-  return user;
-}
-
-/** Counts a payment once: extends the subscription, attaches the wrap, e-mails a link back. */
+/** Counts a payment once: adds its credits, attaches the wrap, e-mails a link back. */
 async function complete(paymentId: string) {
   const [payment] = await db()
     .update(payments)
@@ -55,27 +47,38 @@ async function complete(paymentId: string) {
     .where(and(eq(payments.id, paymentId), notInArray(payments.status, DONE)))
     .returning();
   if (!payment) return; // Already counted (webhook and return page can both arrive).
-  const user = await extendSubscription(payment.userId);
   if (payment.wrapId) await db().update(wraps).set({ userId: payment.userId }).where(and(eq(wraps.id, payment.wrapId), isNull(wraps.userId)));
-  if (!user?.subscribedUntil) return;
+  if (payment.product === LEGACY_SUBSCRIPTION.key) {
+    // A subscription payment started before credits existed: it still gets its month.
+    await db()
+      .update(users)
+      .set({ subscribedUntil: sql`greatest(coalesce(${users.subscribedUntil}, now()), now()) + make_interval(days => ${LEGACY_SUBSCRIPTION.days}::int)` })
+      .where(eq(users.id, payment.userId));
+    return;
+  }
+  if (payment.credits <= 0) return console.error("Paiement sans crédits à ajouter", payment.id);
+  const balance = await addCredits(payment.userId, payment.credits, "pack", payment.id);
   try {
     // A link back to the editor (paid from another device, closed tab…).
-    const link = await createMagicLink(user.id, payment.wrapId ? `/editeur/${payment.wrapId}` : "/mes-wraps");
-    await sendPaidEmail(user.email, link, user.subscribedUntil);
+    const [user] = await db().select().from(users).where(eq(users.id, payment.userId)).limit(1);
+    if (!user) return;
+    const link = await createMagicLink(user.id, payment.wrapId ? `/editeur/${payment.wrapId}?paye=1` : "/mes-wraps");
+    await sendCreditsEmail(user.email, link, payment.credits, balance);
   } catch (error) {
     console.error("E-mail de confirmation non envoyé", error);
   }
 }
 
-/** Starts a Chariow sale of the subscription for the buyer's account. */
+/** Starts a Chariow sale of one credit pack for the buyer's account. */
 export async function createCheckout(details: CheckoutDetails): Promise<CheckoutOutcome> {
   const wrap = details.wrapId ? await findWrap(details.wrapId) : null;
   if (details.wrapId && !wrap) return { kind: "missing" };
+  const { pack } = details;
   const user = await userForEmail(details.email);
   if (wrap?.userId && wrap.userId !== user.id) return { kind: "other_account" };
 
   const paymentId = randomUUID();
-  const row = { id: paymentId, wrapId: wrap?.id ?? null, userId: user.id, product: SUBSCRIPTION.key, amount: SUBSCRIPTION.amount };
+  const row = { id: paymentId, wrapId: wrap?.id ?? null, userId: user.id, product: pack.key, amount: pack.amount, credits: pack.credits };
 
   if (devFallback.chariow()) {
     // Development without Chariow: the payment succeeds at once.
@@ -87,7 +90,7 @@ export async function createCheckout(details: CheckoutDetails): Promise<Checkout
   }
 
   const checkout = await initCheckout({
-    productId: requireEnv(SUBSCRIPTION.env),
+    productId: requireEnv(pack.env),
     email: details.email,
     firstName: details.firstName,
     lastName: details.lastName,
@@ -95,7 +98,7 @@ export async function createCheckout(details: CheckoutDetails): Promise<Checkout
     redirectUrl: returnUrl(paymentId),
     discountCode: details.discountCode,
     customerIp: details.customerIp,
-    metadata: { payment_id: paymentId, user_id: user.id },
+    metadata: { payment_id: paymentId, user_id: user.id, pack: pack.key },
   });
 
   // Only happens when the Chariow product does not allow repeat purchases.
@@ -135,9 +138,9 @@ export async function handleSale(saleId?: string, paymentId?: string) {
   if (target) await syncPayment(target);
 }
 
-/** Admin or direct sale (paid by WhatsApp, cash…): adds one period to an account by hand. */
-export async function grantSubscription(email: string) {
+/** Admin or direct sale (paid by WhatsApp, cash…): adds credits to an account by hand. */
+export async function grantCredits(email: string, credits: number) {
   const user = await userForEmail(email);
-  await db().insert(payments).values({ userId: user.id, product: SUBSCRIPTION.key, amount: 0, status: "manual" });
-  return extendSubscription(user.id);
+  const [payment] = await db().insert(payments).values({ userId: user.id, product: "manual", amount: 0, credits, status: "manual" }).returning({ id: payments.id });
+  return addCredits(user.id, credits, "manual", payment.id);
 }

@@ -1,24 +1,32 @@
-import { BadgeCheck } from "lucide-react";
+import { Coins } from "lucide-react";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/PageShell";
-import { formatDay, formatPrice } from "@/lib/format";
-import { SUBSCRIPTION, SUBSCRIPTION_FEATURES } from "@/lib/pricing";
-import { activeSubscription, currentUser } from "@/lib/server/session";
+import { formatPrice } from "@/lib/format";
+import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack } from "@/lib/pricing";
+import { insidePath } from "@/lib/server/magic-link";
+import { currentUser } from "@/lib/server/session";
 import { canEditWrap, findWrap } from "@/lib/server/wraps";
 import { CheckoutForm } from "./CheckoutForm";
 
-export const metadata: Metadata = { title: "Abonnement", robots: { index: false } };
+export const metadata: Metadata = { title: "Acheter des crédits", robots: { index: false } };
 
 const ERRORS: Record<string, string> = {
   paiement: "Nous n'avons pas pu vérifier le paiement. Réessayez.",
   "paiement-annule": "Le paiement a été annulé ou a échoué. Vous pouvez réessayer.",
 };
 
+/** What a pack is enough for, in a few words. */
+function packNote(credits: number) {
+  const images = Math.floor(credits / CREDIT_COSTS.images);
+  const videos = Math.floor(credits / CREDIT_COSTS.video);
+  return `${images} export${images > 1 ? "s" : ""} en images, ou ${videos} en vidéo`;
+}
+
 async function Checkout({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { wrap: wrapId, erreur, prolonger } = await searchParams;
+  const { wrap: wrapId, erreur, pack: packParam, suite } = await searchParams;
   await io(); // DB and session reads below must run per request.
   const wrap = typeof wrapId === "string" ? await findWrap(wrapId) : null;
   if (typeof wrapId === "string" && (!wrap || !(await canEditWrap(wrap)))) {
@@ -32,36 +40,24 @@ async function Checkout({ searchParams }: { searchParams: Promise<Record<string,
       </div>
     );
   }
-  const back = wrap ? `/editeur/${wrap.id}` : "/mes-wraps";
-  const until = await activeSubscription();
-  if (until && prolonger !== "1") {
-    return (
-      <div className="card p-6">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
-          <BadgeCheck className="h-6 w-6" />
-        </span>
-        <h1 className="mt-4 display text-4xl">Votre abonnement est actif</h1>
-        <p className="mt-2 text-muted">Vous pouvez exporter tous vos Wraps jusqu&apos;au {formatDay(until)}.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Link href={back} className="btn btn-primary">
-            {wrap ? "Ouvrir l'éditeur" : "Mes Wraps"}
-          </Link>
-          <Link href={`/paiement?prolonger=1${wrap ? `&wrap=${wrap.id}` : ""}`} className="btn btn-secondary">
-            Ajouter un mois
-          </Link>
-        </div>
-      </div>
-    );
-  }
   const user = await currentUser();
+  const selected = findPack(packParam) ?? CREDIT_PACKS[0];
+  const packs = CREDIT_PACKS.map((pack) => ({ key: pack.key, credits: pack.credits, price: formatPrice(pack.amount), note: packNote(pack.credits) }));
   return (
     <>
-      <h1 className="display text-4xl sm:text-5xl">{until ? "Prolongez votre abonnement" : wrap ? `Exportez « ${wrap.title} »` : "Abonnez-vous à WrapCraft"}</h1>
+      <h1 className="display text-4xl sm:text-5xl">Achetez des crédits</h1>
       <p className="mt-2 text-muted">
-        {until ? `Un mois de plus, ajouté après le ${formatDay(until)}.` : "Un seul abonnement pour exporter tous vos Wraps. Pas de renouvellement automatique."}
+        {wrap ? `Pour exporter « ${wrap.title} ». ` : ""}
+        Un nouveau Wrap coûte {creditLabel(CREDIT_COSTS.wrap)}, l&apos;export en images {CREDIT_COSTS.images}, l&apos;export en vidéo {CREDIT_COSTS.video}. Les crédits restent sur votre compte, sans date limite.
       </p>
+      {user && (
+        <p className="mt-4 flex items-center gap-2 text-sm font-semibold">
+          <Coins className="h-4 w-4 text-brand-deep" />
+          Vous avez {creditLabel(user.credits)}.
+        </p>
+      )}
       {typeof erreur === "string" && ERRORS[erreur] && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{ERRORS[erreur]}</p>}
-      <CheckoutForm wrapId={wrap?.id ?? ""} email={user?.email ?? ""} label={SUBSCRIPTION.label} price={formatPrice(SUBSCRIPTION.amount)} period={SUBSCRIPTION.period} features={SUBSCRIPTION_FEATURES} />
+      <CheckoutForm wrapId={wrap?.id ?? ""} back={wrap ? "" : (insidePath(suite) ?? "")} email={user?.email ?? ""} packs={packs} selected={selected.key} />
     </>
   );
 }

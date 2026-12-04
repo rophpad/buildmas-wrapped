@@ -16,7 +16,7 @@ async function Waiting({ searchParams }: { searchParams: Promise<Record<string, 
       </span>
       <h1 className="mt-5 display text-4xl">Paiement en cours de confirmation</h1>
       <p className="mt-2 text-muted">
-        Mobile Money peut prendre une minute. Dès que c&apos;est confirmé, vous recevez un e-mail avec un lien pour exporter vos Wraps.
+        Mobile Money peut prendre une minute. Dès que c&apos;est confirmé, vos crédits sont ajoutés et vous recevez un e-mail avec un lien pour revenir.
       </p>
       <Link href={`/paiement/retour?p=${encodeURIComponent(id)}`} className="btn btn-primary mt-6">
         <RefreshCw className="h-4 w-4" />

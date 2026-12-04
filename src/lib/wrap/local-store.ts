@@ -3,8 +3,9 @@
 import type { Wrap } from "./types";
 
 /*
- * Guest drafts live in IndexedDB, on the device. Nothing is sent to the
- * server until the user pays, signs in or shares.
+ * Drafts live in IndexedDB, on the device. Creating one only tells the server
+ * its id (to count it); the slides are sent when an export is unlocked or the
+ * wrap is shared.
  */
 
 const DB_NAME = "wrap";

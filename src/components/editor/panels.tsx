@@ -114,6 +114,7 @@ function TemplatesPanel(props: PanelProps) {
               ["dots", "Pois"],
               ["lines", "Traits"],
               ["grid", "Grille"],
+              ["cells", "Carrés"],
               ["snow", "Neige"],
               ["rays", "Rayons"],
               ["wax", "Wax"],

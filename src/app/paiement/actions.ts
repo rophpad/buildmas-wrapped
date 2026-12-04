@@ -3,7 +3,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ChariowError } from "@/lib/server/chariow";
+import { findPack } from "@/lib/pricing";
 import { PHONE_COUNTRIES } from "@/lib/server/config";
+import { insidePath } from "@/lib/server/magic-link";
 import { createCheckout } from "@/lib/server/payments";
 import { getSession, signIn } from "@/lib/server/session";
 import { type FormState, normalizeEmail, UUID } from "@/lib/server/validation";
@@ -16,6 +18,9 @@ function text(formData: FormData, name: string, max: number) {
 
 export async function startCheckout(_state: FormState, formData: FormData): Promise<FormState> {
   const wrapId = text(formData, "wrapId", 40);
+  const pack = findPack(text(formData, "pack", 20));
+  // A create page to go back to once the credits are there.
+  const back = insidePath(text(formData, "suite", 80));
   const email = normalizeEmail(formData.get("email"));
   const firstName = text(formData, "firstName", 50);
   const lastName = text(formData, "lastName", 50);
@@ -24,6 +29,7 @@ export async function startCheckout(_state: FormState, formData: FormData): Prom
   const discountCode = text(formData, "promoCode", 100).replace(/\s/g, "");
 
   if (wrapId && !UUID.test(wrapId)) return { error: "Wrap introuvable. Revenez à l'éditeur et réessayez." };
+  if (!pack) return { error: "Choisissez un pack de crédits." };
   if (!firstName || !lastName) return { error: "Indiquez votre prénom et votre nom." };
   if (!email) return { error: "Indiquez une adresse e-mail valide." };
   if (!PHONE_COUNTRIES.some((c) => c.code === countryCode)) return { error: "Choisissez le pays de votre numéro." };
@@ -39,16 +45,18 @@ export async function startCheckout(_state: FormState, formData: FormData): Prom
 
   let destination: string;
   try {
-    const outcome = await createCheckout({ wrapId: wrapId || undefined, email, firstName, lastName, phone: { number: phoneNumber, countryCode }, customerIp, discountCode });
+    const outcome = await createCheckout({ pack, wrapId: wrapId || undefined, email, firstName, lastName, phone: { number: phoneNumber, countryCode }, customerIp, discountCode });
     if (outcome.kind === "missing") return { error: "Wrap introuvable." };
     if (outcome.kind === "other_account") return { error: "Ce Wrap appartient à un autre compte. Connectez-vous avec la bonne adresse." };
-    if (outcome.kind === "already_purchased") return { error: "Le paiement n'a pas pu démarrer pour cette adresse. Écrivez-nous pour renouveler." };
+    if (outcome.kind === "already_purchased") return { error: "Le paiement n'a pas pu démarrer pour cette adresse. Écrivez-nous pour acheter des crédits." };
     if (outcome.kind === "paid") {
       await signIn(outcome.userId);
-      destination = wrapId ? `/editeur/${wrapId}?paye=1` : "/mes-wraps";
+      destination = wrapId ? `/editeur/${wrapId}?paye=1` : (back ?? "/mes-wraps");
     } else {
       const session = await getSession();
       session.checkoutUserId = outcome.userId;
+      if (back && !wrapId) session.checkoutReturn = back;
+      else delete session.checkoutReturn;
       await session.save();
       destination = outcome.url;
     }

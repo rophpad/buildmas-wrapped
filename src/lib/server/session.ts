@@ -13,10 +13,12 @@ type SessionData = {
   draftIds: string[];
   /** Buyer who started a payment in this browser, signed in once it is confirmed. */
   checkoutUserId: string;
+  /** Where that buyer was before paying (a create page), to send them back there. */
+  checkoutReturn: string;
 };
 
 function sessionPassword() {
-  return process.env.SESSION_SECRET ?? (IS_DEV ? DEV_SESSION_SECRET : requireEnv("SESSION_SECRET"));
+  return process.env.SESSION_SECRET || (IS_DEV ? DEV_SESSION_SECRET : requireEnv("SESSION_SECRET"));
 }
 
 const SIXTY_DAYS_S = 60 * 24 * 60 * 60;
@@ -49,12 +51,6 @@ export async function currentUser() {
   if (!session.userId) return null;
   const [user] = await db().select().from(users).where(eq(users.id, session.userId)).limit(1);
   return user ?? null;
-}
-
-/** When the signed-in account's subscription ends, or null without a running one. */
-export async function activeSubscription() {
-  const until = (await currentUser())?.subscribedUntil;
-  return until && until.getTime() > Date.now() ? until : null;
 }
 
 export async function rememberDraft(wrapId: string) {

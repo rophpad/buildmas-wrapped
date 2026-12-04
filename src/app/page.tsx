@@ -1,17 +1,36 @@
-import { ArrowUpRight, BadgeCheck, Check, Cpu, LockKeyhole, Palette, Send, ShieldCheck, Upload } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Check, Coins, Cpu, LockKeyhole, Palette, Send, ShieldCheck, Upload } from "lucide-react";
 import Link from "next/link";
 import { SampleSlide, TemplateRow } from "@/components/Showcase";
 import { SiteFooter, SiteHeader } from "@/components/site";
 import { TypeIcon } from "@/components/TypeIcon";
 import { formatPrice } from "@/lib/format";
-import { SUBSCRIPTION, SUBSCRIPTION_FEATURES } from "@/lib/pricing";
+import { CREDIT_COSTS, CREDIT_PACKS, creditLabel } from "@/lib/pricing";
 import { CATALOGUE } from "@/lib/wrap/catalogue";
+
+const COSTS = [
+  { label: "Votre premier Wrap", note: "", value: "Offert" },
+  { label: "Chaque nouveau Wrap", note: "", value: creditLabel(CREDIT_COSTS.wrap) },
+  { label: "Export en images HD", note: "par Wrap, sans filigrane", value: creditLabel(CREDIT_COSTS.images) },
+  { label: "Export en vidéo", note: "par Wrap, avec musique", value: creditLabel(CREDIT_COSTS.video) },
+];
+
+/** What a pack is enough for. */
+function packUses(credits: number) {
+  const images = Math.floor(credits / CREDIT_COSTS.images);
+  const videos = Math.floor(credits / CREDIT_COSTS.video);
+  const both = Math.floor(credits / (CREDIT_COSTS.images + CREDIT_COSTS.video));
+  return [
+    `${images} export${images > 1 ? "s" : ""} en images, ou ${videos} en vidéo`,
+    both > 0 ? `Ou les images et la vidéo ${both > 1 ? `de ${both} Wraps` : "d'un Wrap"}` : `Ou ${credits} nouveaux Wraps à créer`,
+    "Lien de partage et page cadeau avec le premier export",
+  ];
+}
 
 const STEPS = [
   { pill: "bg-mint", icon: Upload, title: "Importez ou remplissez", text: "Une discussion WhatsApp exportée sans médias, ou un court formulaire avec vos chiffres." },
   { pill: "bg-sun", icon: Cpu, title: "WrapCraft compte tout", text: "Messages, emojis, vocaux, heures, séries. Calculé dans votre navigateur, sans IA." },
   { pill: "bg-sky", icon: Palette, title: "Modifiez vos slides", text: "Textes, couleurs, thèmes, photos, stickers, ordre. Tout se modifie en un geste." },
-  { pill: "bg-pink", icon: Send, title: "Partagez en story", text: "Images HD 1080 × 1920, partage direct sur WhatsApp, ou un lien à envoyer." },
+  { pill: "bg-pink", icon: Send, title: "Partagez en story", text: "Images HD ou vidéo avec musique, partage direct sur WhatsApp, ou un lien à envoyer." },
 ];
 
 const HERO_CARDS = [
@@ -66,7 +85,7 @@ export default function Home() {
             </span>
             <span className="flex items-center gap-1.5">
               <BadgeCheck className="h-4 w-4" />
-              Gratuit pour commencer
+              Premier Wrap offert
             </span>
           </div>
         </section>
@@ -191,40 +210,59 @@ export default function Home() {
           {/* Pricing */}
           <section id="prix" className="scroll-mt-24">
             <div className="text-center">
-              <h2 className="display text-5xl sm:text-7xl">Un seul prix</h2>
-              <p className="mx-auto mt-4 max-w-md text-muted">Créez, modifiez et prévisualisez gratuitement, avec tous les thèmes. Vous ne payez qu&apos;au moment d&apos;exporter.</p>
+              <h2 className="display text-5xl sm:text-7xl">
+                Des crédits,
+                <br />
+                pas d&apos;abonnement
+              </h2>
+              <p className="mx-auto mt-4 max-w-md text-muted">Votre premier Wrap est offert. Ensuite, vous payez en crédits : pour créer un nouveau Wrap et pour l&apos;exporter.</p>
             </div>
-            <div className="panel mx-auto mt-10 grid max-w-4xl gap-3 p-3 md:grid-cols-[1fr_1.1fr]">
+            <div className="panel mx-auto mt-10 grid max-w-4xl gap-3 p-3 md:grid-cols-3">
               <div className="flex flex-col rounded-2xl bg-ink p-7 text-white">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold">{SUBSCRIPTION.label}</h3>
-                  <span className="pill bg-sun">Tout inclus</span>
-                </div>
-                <p className="mt-5 flex flex-wrap items-baseline gap-x-2">
-                  <span className="display whitespace-nowrap text-5xl">{formatPrice(SUBSCRIPTION.amount)}</span>
-                  <span className="text-sm font-semibold text-white/60">/ {SUBSCRIPTION.period}</span>
-                </p>
-                <p className="mt-3 text-sm text-white/70">Mobile Money ou carte. Pas de renouvellement automatique : vous reprenez un mois quand vous en avez besoin.</p>
-                <Link href="/creer" className="btn btn-brand mt-auto self-start">
-                  Créer mon Wrap
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="rounded-2xl bg-white p-7">
-                <p className="text-sm font-bold">Un abonnement pour tout</p>
-                <ul className="mt-5 grid gap-3 text-sm">
-                  {SUBSCRIPTION_FEATURES.map((f) => (
-                    <li key={f} className="flex gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
-                      {f}
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <Coins className="h-4 w-4 text-brand" />
+                  Ce que ça coûte
+                </h3>
+                <ul className="mt-5 grid gap-4 text-sm">
+                  {COSTS.map((cost) => (
+                    <li key={cost.label} className="flex items-baseline justify-between gap-3">
+                      <span>
+                        {cost.label}
+                        {cost.note && <span className="block text-xs text-white/60">{cost.note}</span>}
+                      </span>
+                      <span className="display whitespace-nowrap text-2xl">{cost.value}</span>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-6 rounded-xl bg-surface p-4 text-sm text-muted">
-                  <span className="font-semibold text-ink">Gratuit, sans compte :</span> l&apos;import WhatsApp, les formulaires, l&apos;éditeur, tous les thèmes et l&apos;aperçu en story.
-                </p>
+                <p className="mt-5 text-sm text-white/60 md:mt-auto md:pt-5">Un export payé se télécharge autant de fois que vous voulez.</p>
               </div>
+              {CREDIT_PACKS.map((pack, index) => (
+                <div key={pack.key} className="flex flex-col rounded-2xl bg-white p-7">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold">{pack.credits} crédits</h3>
+                    <span className={`pill ${index === 0 ? "bg-mint" : "bg-sun"}`}>{index === 0 ? "Pour essayer" : "Le plus avantageux"}</span>
+                  </div>
+                  <p className="mt-5">
+                    <span className="display whitespace-nowrap text-5xl">{formatPrice(pack.amount)}</span>
+                  </p>
+                  <ul className="mt-5 grid gap-3 text-sm">
+                    {packUses(pack.credits).map((use) => (
+                      <li key={use} className="flex gap-2.5">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
+                        {use}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href="/creer" className={`btn mt-6 self-start md:mt-auto ${index === 0 ? "btn-secondary" : "btn-primary"}`}>
+                    Créer mon Wrap
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              ))}
             </div>
+            <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-surface p-4 text-center text-sm text-muted">
+              <span className="font-semibold text-ink">Toujours gratuit :</span> l&apos;éditeur, tous les thèmes et l&apos;aperçu en story. Il faut seulement votre e-mail pour commencer. Paiement par Mobile Money ou carte, crédits sans date limite.
+            </p>
           </section>
         </div>
       </main>

@@ -9,13 +9,15 @@ const STORED = [
   "Les noms tels que vous les avez tapés (ou leurs initiales).",
   "Les phrases et mots que vous gardez sur vos slides (par exemple vos 5 mots préférés).",
   "Les photos que vous ajoutez vous-même.",
-  "Votre e-mail, si vous payez ou vous connectez.",
+  "Pour un Wrap GitHub : les chiffres tirés des données publiques du compte (contributions, commits, dépôts).",
+  "Votre e-mail : il sert de compte et il est demandé avant de créer un Wrap. Avec lui, le nombre de Wraps créés et vos crédits.",
 ];
 const NEVER = [
   "Le fichier de la discussion : il est lu dans votre navigateur et n'est jamais envoyé.",
   "Le texte de vos messages.",
   "Les numéros de téléphone des participants.",
   "Les photos, vidéos et vocaux de la discussion.",
+  "Vos dépôts privés GitHub : aucune connexion à GitHub n'est demandée.",
 ];
 
 const CONTROL = [
@@ -37,7 +39,7 @@ export default function PrivacyPage() {
         </span>
         <h1 className="mt-4 display text-5xl sm:text-6xl">Vos messages ne sont lus par personne</h1>
         <p className="mt-4 max-w-2xl text-muted">
-          Pas par nous, pas par une IA. WrapCraft n&apos;utilise aucune intelligence artificielle : il compte. Tout le calcul se fait sur votre téléphone, et marche même hors connexion une fois la page ouverte.
+          Pas par nous, pas par une IA. WrapCraft n&apos;utilise aucune intelligence artificielle : il compte. Tout le calcul se fait sur votre téléphone : seul le fait qu&apos;un Wrap a été créé est signalé au serveur, pour compter vos crédits.
         </p>
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           <section className="card p-6">

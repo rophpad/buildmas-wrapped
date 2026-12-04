@@ -1,10 +1,15 @@
-import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { ExportFormat } from "@/lib/pricing";
 import type { Wrap } from "@/lib/wrap/types";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
-  /** End of the paid subscription: exports and share links are open until then. */
+  /** Credits left to spend on new wraps and exports. */
+  credits: integer("credits").notNull().default(0),
+  /** The account's first wrap is free: set once it has been created. */
+  freeWrapUsed: boolean("free_wrap_used").notNull().default(false),
+  /** End of a subscription sold before credits: nothing costs credits until then. */
   subscribedUntil: timestamp("subscribed_until", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -33,11 +38,13 @@ export const wraps = pgTable("wraps", {
   document: jsonb("document").$type<Wrap>().notNull(),
   shareId: text("share_id").unique(),
   shareEnabled: boolean("share_enabled").notNull().default(false),
+  /** Formats paid for with credits: this wrap can be exported in them for good. */
+  unlocked: jsonb("unlocked").$type<ExportFormat[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** One row per subscription payment. Each completed one adds a period to the user's subscription. */
+/** One row per payment. A completed one adds its pack's credits to the account. */
 export const payments = pgTable("payments", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** The wrap being exported when the payment started, to send the buyer back to it. */
@@ -47,9 +54,36 @@ export const payments = pgTable("payments", {
     .references(() => users.id, { onDelete: "cascade" }),
   chariowSaleId: text("chariow_sale_id").unique(),
   product: text("product").notNull(),
+  /** No longer written: the format of a single export, sold before credits. */
+  format: text("format"),
   amount: integer("amount").notNull(),
+  /** Credits the payment adds once it is completed. */
+  credits: integer("credits").notNull().default(0),
   /** pending · completed · failed · abandoned · manual */
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Every change of a credit balance, to explain it later. A wrap id appears
+ * once per reason, which is what stops a double click from charging twice.
+ * The wrap itself may only exist on the buyer's device: no foreign key.
+ */
+export const creditEvents = pgTable(
+  "credit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Credits added (a pack) or taken (negative). Zero for the free first wrap. */
+    delta: integer("delta").notNull(),
+    /** pack · wrap · images · video · manual */
+    reason: text("reason").notNull(),
+    wrapId: uuid("wrap_id"),
+    paymentId: uuid("payment_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("credit_events_wrap_reason").on(table.wrapId, table.reason)],
+);

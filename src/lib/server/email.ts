@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { formatDay } from "@/lib/format";
+import { creditLabel } from "@/lib/pricing";
 import { requireEnv } from "./config";
 import { devFallback } from "./dev";
 
@@ -37,7 +37,7 @@ export function sendLoginEmail(to: string, url: string) {
   return send(to, "Votre lien pour ouvrir WrapCraft", layout("Vos Wraps vous attendent", "Touchez le bouton pour vous connecter. Le lien est valable 30 minutes.", { label: "Ouvrir mes Wraps", url }), url);
 }
 
-export function sendPaidEmail(to: string, url: string, until: Date) {
-  const body = `Merci ! Vous pouvez exporter tous vos Wraps en HD, sans filigrane, jusqu'au ${formatDay(until)}. Ce lien vous reconnecte.`;
-  return send(to, "Votre abonnement WrapCraft est actif", layout("Votre abonnement est actif", body, { label: "Exporter mon Wrap", url }), url);
+export function sendCreditsEmail(to: string, url: string, added: number, balance: number) {
+  const body = `Merci ! ${creditLabel(added)} ${added > 1 ? "ont été ajoutés" : "a été ajouté"} à votre compte : vous en avez ${balance}. Ils servent à créer de nouveaux Wraps et à les exporter en images HD ou en vidéo, sans filigrane. Ce lien vous reconnecte.`;
+  return send(to, "Vos crédits WrapCraft sont arrivés", layout("Vos crédits sont là", body, { label: "Ouvrir WrapCraft", url }), url);
 }

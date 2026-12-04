@@ -1,27 +1,52 @@
 /**
- * The only thing sold: one subscription that unlocks exporting, for every kind
- * of Wrap. Creating, editing, previewing and all themes are free; payment is
- * asked at export.
+ * WrapCraft is paid with credits, bought in packs and kept on the account.
  *
- * Chariow has no recurring billing, so each payment adds one period to the
- * account and the customer pays again to renew. The Chariow product must allow
- * repeat purchases (a "license" product). The amount is shown on the site; the
- * real price is the one set on the Chariow product: keep both in sync.
+ * - The first Wrap of an account is free to create. Each one after costs a credit.
+ * - Exporting costs credits, once per format and per Wrap: after that the
+ *   format can be downloaded again and again.
+ * - Editing, previewing and all themes cost nothing.
+ *
+ * Each pack is one Chariow product ("license" type, so the same customer can
+ * buy it again). Chariow sells no free quantity: one payment is one pack. The
+ * amounts shown on the site must match the prices set on the Chariow products.
  */
-export const SUBSCRIPTION = {
-  key: "subscription",
-  label: "Abonnement WrapCraft",
-  amount: 5000,
-  /** Days added by one payment. */
-  days: 30,
-  period: "mois",
-  env: "CHARIOW_PRODUCT_SUBSCRIPTION",
-} as const;
+export const CREDIT_COSTS = { wrap: 1, images: 3, video: 5 } as const;
 
-export const SUBSCRIPTION_FEATURES = [
-  "Exports illimités : toutes les slides en HD",
-  "Sans filigrane, crédit WrapCraft masquable",
-  "Tous les types de Wrap et tous les thèmes",
-  "Liens de partage en mode story",
-  "Page cadeau avec message et date de révélation",
-];
+export const CREDIT_PACKS = [
+  { key: "pack5", credits: 5, amount: 500, env: "CHARIOW_PRODUCT_CREDITS_5" },
+  { key: "pack15", credits: 15, amount: 1000, env: "CHARIOW_PRODUCT_CREDITS_15" },
+] as const;
+
+export type CreditPack = (typeof CREDIT_PACKS)[number];
+
+export function findPack(key: unknown): CreditPack | undefined {
+  return CREDIT_PACKS.find((pack) => pack.key === key);
+}
+
+/** The cheapest pack that covers what is missing (the biggest one when none does). */
+export function packFor(missing: number): CreditPack {
+  return CREDIT_PACKS.find((pack) => pack.credits >= missing) ?? CREDIT_PACKS[CREDIT_PACKS.length - 1];
+}
+
+/** "1 crédit", "5 crédits" */
+export function creditLabel(count: number) {
+  return `${count} crédit${count > 1 ? "s" : ""}`;
+}
+
+/** What paying for an export opens for a Wrap. */
+export type ExportFormat = "images" | "video";
+
+export const EXPORT_FORMATS: Record<ExportFormat, { label: string; thing: string; detail: string }> = {
+  images: { label: "Images", thing: "les images", detail: "Toutes les slides en images HD (PNG), sans filigrane." },
+  video: { label: "Vidéo", thing: "la vidéo", detail: "Une vidéo MP4 de vos slides avec la musique de votre choix, sans filigrane." },
+};
+
+export function isExportFormat(value: unknown): value is ExportFormat {
+  return value === "images" || value === "video";
+}
+
+/**
+ * Before credits, a monthly subscription was sold. Accounts that still have
+ * one running create and export without spending credits until it ends.
+ */
+export const LEGACY_SUBSCRIPTION = { key: "subscription", days: 30 } as const;

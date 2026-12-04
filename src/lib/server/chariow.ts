@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { requireEnv } from "@/lib/server/config";
 
 // Chariow REST API: https://chariow.dev/api-reference/introduction
-const API_BASE = (process.env.CHARIOW_API_URL ?? "https://api.chariow.com/v1").replace(/\/$/, "");
+const API_BASE = (process.env.CHARIOW_API_URL || "https://api.chariow.com/v1").replace(/\/$/, "");
 
 /** Sale statuses meaning the money was received ("settled" = paid out to the store). */
 const PAID_STATUSES = new Set(["completed", "settled"]);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StoryPlayer } from "@/components/player/StoryPlayer";
 import { LazySlide } from "@/components/slide/LazySlide";
 import { track } from "@/lib/analytics";
+import type { ExportFormat } from "@/lib/pricing";
 import { blankSlide } from "@/lib/wrap/generate";
 import { saveLocalWrap } from "@/lib/wrap/local-store";
 import { duplicateElement, duplicateSlide, insertSlide, moveSlide, removeElement, removeSlide, updateElement, updateSlide } from "@/lib/wrap/ops";
@@ -18,8 +19,11 @@ import { Properties } from "./Properties";
 import { SlideStrip } from "./SlideStrip";
 import { useHistory } from "./useHistory";
 
-/** `paid`: this browser's account has a running subscription. */
-export type ServerState = { exists: boolean; paid: boolean; subscribedUntil: string | null; canEdit: boolean; shareUrl: string | null };
+/**
+ * `unlocked`: formats of this wrap paid for with credits. `credits`: what the signed-in account has left.
+ * `paid`: the account still has a subscription sold before credits, which opens everything.
+ */
+export type ServerState = { exists: boolean; paid: boolean; subscribedUntil: string | null; signedIn: boolean; credits: number; unlocked: ExportFormat[]; canEdit: boolean; shareUrl: string | null };
 
 type Props = { initial: Wrap; server: ServerState };
 
@@ -56,7 +60,8 @@ export function Editor({ initial, server: initialServer }: Props) {
   const [panel, setPanel] = useState<PanelId | "edit">("modeles");
   const [sheet, setSheet] = useState<PanelId | "props" | null>(null);
   const [preview, setPreview] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  // Back from a payment ("?paye=1"): open the export dialog straight away.
+  const [exporting, setExporting] = useState(() => new URLSearchParams(window.location.search).has("paye"));
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [unlocking, setUnlocking] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -67,6 +72,9 @@ export function Editor({ initial, server: initialServer }: Props) {
   const slideIndex = wrap.slides.findIndex((s) => s.id === slide.id);
   const selected: Element | null = slide.elements.find((e) => e.id === selectedId) ?? null;
   const paid = server.paid;
+  // The big watermark stays until an export of this wrap is paid for; then the small credit can be hidden.
+  const opened = paid || server.unlocked.length > 0;
+  const watermark = opened ? (wrap.hideCredit ? "none" : "credit") : "full";
   const canvasW = Math.max(0, Math.floor(Math.min(box.w, box.h * (9 / 16))));
 
   useEffect(() => {
@@ -75,14 +83,14 @@ export function Editor({ initial, server: initialServer }: Props) {
   }, []);
 
   // Coming back from the payment page shows this screen again with its old state:
-  // re-read what the server knows (subscription, share link) each time it appears.
+  // re-read what the server knows (credits, unlocked exports, share link) each time it appears.
   useEffect(() => {
     let alive = true;
     fetch(`/api/wraps/${initial.id}`, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<ServerState>) : null))
       .then((json) => {
         if (!alive) return;
-        if (json) setServer((s) => ({ exists: s.exists || json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, canEdit: json.canEdit, shareUrl: json.shareUrl ?? s.shareUrl }));
+        if (json) setServer((s) => ({ ...json, exists: s.exists || json.exists, shareUrl: json.shareUrl ?? s.shareUrl }));
         setUnlocking(false);
       })
       .catch(() => alive && setUnlocking(false));
@@ -197,7 +205,8 @@ export function Editor({ initial, server: initialServer }: Props) {
     }
   }
 
-  async function subscribe() {
+  /** Goes to the payment page to buy a pack of credits, and comes back to this wrap. */
+  async function buyCredits(pack?: string) {
     setUnlocking(true);
     await saveLocalWrap(wrap);
     const ok = await ensureOnServer();
@@ -206,8 +215,28 @@ export function Editor({ initial, server: initialServer }: Props) {
       alert("Impossible de préparer le paiement. Vérifiez votre connexion et réessayez.");
       return;
     }
-    track("checkout_started");
-    router.push(`/paiement?wrap=${wrap.id}`);
+    track("checkout_started", { offer: pack ?? "credits" });
+    router.push(`/paiement?wrap=${wrap.id}${pack ? `&pack=${pack}` : ""}`);
+  }
+
+  /** Spends credits to open one format of this wrap. Returns what went wrong, or null. */
+  async function unlock(format: ExportFormat): Promise<string | null> {
+    await saveLocalWrap(wrap);
+    if (!(await ensureOnServer())) return "Vérifiez votre connexion, puis réessayez.";
+    try {
+      const response = await fetch(`/api/wraps/${wrap.id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format }) });
+      const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
+      if (!response.ok || !json) {
+        // The balance shown was out of date (credits spent elsewhere).
+        if (response.status === 402 && typeof json?.credits === "number") setServer((s) => ({ ...s, credits: json.credits }));
+        return json?.error ?? "Le déblocage a échoué. Réessayez.";
+      }
+      setServer(json);
+      track("export_unlocked", { format });
+      return null;
+    } catch {
+      return "Vérifiez votre connexion, puis réessayez.";
+    }
   }
 
   async function createShare(): Promise<string | null> {
@@ -286,7 +315,7 @@ export function Editor({ initial, server: initialServer }: Props) {
             <span className="hidden sm:inline">Aperçu</span>
           </button>
           <button type="button" onClick={() => setExporting(true)} className="btn btn-primary h-9 px-3 sm:px-4">
-            {paid ? <Download className="h-4 w-4" /> : <Crown className="h-4 w-4 text-sun" />}
+            {opened ? <Download className="h-4 w-4" /> : <Crown className="h-4 w-4 text-sun" />}
             Exporter
           </button>
         </div>
@@ -341,7 +370,7 @@ export function Editor({ initial, server: initialServer }: Props) {
                     onSelect={select}
                     onChange={onChange}
                     onEditText={onEditText}
-                    watermark={paid ? (wrap.hideCredit ? "none" : "credit") : "full"}
+                    watermark={watermark}
                   />
                 </div>
               )}
@@ -420,7 +449,7 @@ export function Editor({ initial, server: initialServer }: Props) {
       {preview && (
         <StoryPlayer
           wrap={wrap}
-          watermark={paid ? (wrap.hideCredit ? "none" : "credit") : "full"}
+          watermark={watermark}
           startAt={Math.max(0, wrap.slides.filter((s) => !s.hidden).findIndex((s) => s.id === slide.id))}
           onClose={() => setPreview(false)}
         />
@@ -430,10 +459,14 @@ export function Editor({ initial, server: initialServer }: Props) {
         <ExportDialog
           wrap={wrap}
           paid={paid}
+          unlocked={server.unlocked}
           subscribedUntil={server.subscribedUntil}
+          signedIn={server.signedIn}
+          credits={server.credits}
           shareUrl={server.shareUrl}
           onClose={() => setExporting(false)}
-          onSubscribe={() => void subscribe()}
+          onUnlock={unlock}
+          onBuyCredits={(pack) => void buyCredits(pack)}
           onGift={(gift) => apply((w) => ({ ...w, gift }), "gift")}
           onCreateShare={createShare}
           onToggleCredit={() => apply((w) => ({ ...w, hideCredit: !w.hideCredit }))}

@@ -26,7 +26,7 @@ export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
 /** Absolute URL of a path on this site, for emails and payment redirects. */
 export function appUrl(path = "") {
-  const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const base = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
   return `${base}${path}`;
 }
 

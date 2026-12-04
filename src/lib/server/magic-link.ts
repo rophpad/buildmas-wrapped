@@ -8,9 +8,16 @@ function hash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const INSIDE = /^\/(mes-wraps|editeur\/[\w-]+|creer(\/[\w-]+)?)(\?[\w=&-]*)?$/;
+
+/** A path inside the app (my wraps, an editor, a create page), or null. */
+export function insidePath(path: unknown) {
+  return typeof path === "string" && INSIDE.test(path) ? path : null;
+}
+
 /** Only paths inside the app are allowed as a destination. */
 export function safeRedirect(path: string | null | undefined) {
-  return path && /^\/(mes-wraps|editeur\/[\w-]+)(\?[\w=&-]*)?$/.test(path) ? path : "/mes-wraps";
+  return insidePath(path) ?? "/mes-wraps";
 }
 
 export async function createMagicLink(userId: string, redirectTo = "/mes-wraps") {

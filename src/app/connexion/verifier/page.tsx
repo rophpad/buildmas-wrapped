@@ -36,7 +36,7 @@ async function Verification({ searchParams }: { searchParams: Promise<Record<str
       <form action={confirmLogin} className="mt-5">
         <input type="hidden" name="token" value={token as string} />
         <button type="submit" className="btn btn-primary px-6 py-3">
-          Ouvrir mes Wraps
+          Continuer
           <ArrowRight className="h-4 w-4" />
         </button>
       </form>

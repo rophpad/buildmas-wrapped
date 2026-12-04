@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { insidePath } from "@/lib/server/magic-link";
 import { syncPayment } from "@/lib/server/payments";
 import { getSession, signIn } from "@/lib/server/session";
 import { UUID } from "@/lib/server/validation";
@@ -18,15 +19,22 @@ export async function GET(request: NextRequest) {
     redirect(waiting);
   }
   if (!result) redirect("/mes-wraps");
-  const { wrapId, userId } = result.payment;
+  const { wrapId, userId, product } = result.payment;
   if (!result.paid) {
-    if (result.status === "failed" || result.status === "abandoned") redirect(`/paiement?erreur=paiement-annule${wrapId ? `&wrap=${wrapId}` : ""}`);
+    if (result.status === "failed" || result.status === "abandoned") redirect(`/paiement?erreur=paiement-annule&pack=${encodeURIComponent(product)}${wrapId ? `&wrap=${wrapId}` : ""}`);
     redirect(waiting);
   }
 
   // Only the browser that started this payment (or the account itself) is signed in.
   const session = await getSession();
   const candidate = session.checkoutUserId ?? session.userId;
-  if (candidate && candidate === userId) await signIn(candidate);
-  redirect(wrapId ? `/editeur/${wrapId}?paye=1` : "/mes-wraps");
+  const mine = !!candidate && candidate === userId;
+  // The create page the buyer left to get credits.
+  const back = mine ? insidePath(session.checkoutReturn) : null;
+  if (session.checkoutReturn) {
+    delete session.checkoutReturn;
+    await session.save();
+  }
+  if (mine) await signIn(candidate);
+  redirect(wrapId ? `/editeur/${wrapId}?paye=1` : (back ?? "/mes-wraps"));
 }

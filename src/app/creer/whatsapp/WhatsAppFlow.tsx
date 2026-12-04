@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExportGuide } from "@/components/ExportGuide";
+import { CreateGate, useCreateNote } from "@/components/create/CreateGate";
 import { FlowHeader } from "@/components/FlowHeader";
 import { track } from "@/lib/analytics";
 import { formatNumber, initials } from "@/lib/format";
 import { generateWrap } from "@/lib/wrap/generate";
+import { registerWrap } from "@/lib/wrap/generation";
 import { saveLocalWrap } from "@/lib/wrap/local-store";
 import type { Person } from "@/lib/wrap/types";
 import type { DateOrder } from "@/lib/whatsapp/parse";
@@ -24,7 +26,16 @@ const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet"
 const AVATAR_COLORS = ["bg-rose-100 text-rose-700", "bg-sky-100 text-sky-700", "bg-amber-100 text-amber-700", "bg-emerald-100 text-emerald-700", "bg-violet-100 text-violet-700"];
 
 export function WhatsAppFlow() {
+  return (
+    <CreateGate>
+      <Flow />
+    </CreateGate>
+  );
+}
+
+function Flow() {
   const router = useRouter();
+  const note = useCreateNote();
   const params = useSearchParams();
   const [type, setType] = useState<"couple" | "group">(params.get("type") === "group" ? "group" : "couple");
   const worker = useChatWorker();
@@ -161,6 +172,7 @@ export function WhatsAppFlow() {
       const id = crypto.randomUUID();
       const title = type === "group" ? groupName.trim() || "Notre groupe" : people.map((p) => p.displayName).join(" & ");
       const wrap = generateWrap({ id, type, title, stats, people });
+      await registerWrap(id);
       await saveLocalWrap(wrap);
       track("wrap_generated", { type, slides: wrap.slides.length });
       const wait = Math.max(0, 2600 - (Date.now() - started));
@@ -413,10 +425,10 @@ export function WhatsAppFlow() {
 
             <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white/95 backdrop-blur">
               <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <p className="text-sm text-muted">
-                  {active.length} personne{active.length > 1 ? "s" : ""}
+                <p className="min-w-0 truncate text-sm text-muted">
+                  {active.length} personne{active.length > 1 ? "s" : ""} · {note}
                 </p>
-                <button type="button" disabled={tooMany || tooFew || period.from > period.to} onClick={() => void generate()} className="btn btn-primary px-5">
+                <button type="button" disabled={tooMany || tooFew || period.from > period.to} onClick={() => void generate()} className="btn btn-primary shrink-0 px-5">
                   Générer mon Wrap
                   <ArrowRight className="h-4 w-4" />
                 </button>

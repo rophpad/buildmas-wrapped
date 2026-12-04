@@ -14,8 +14,11 @@ export type Theme = {
   name: string;
   /** One line shown in the theme picker. */
   hint: string;
-  /** "chat" draws message bubbles, a chat header and an input bar (the WhatsApp style). */
-  look: "flat" | "chat";
+  /**
+   * "chat" draws message bubbles, a chat header and an input bar (the WhatsApp
+   * style); "code" draws a window title bar (the GitHub styles).
+   */
+  look: "flat" | "chat" | "code";
   fonts: { display: FontKey; body: FontKey };
   /** Headlines in capitals. */
   uppercase: boolean;
@@ -46,6 +49,40 @@ export const THEMES: Theme[] = [
     palette: ["#25D366", "#53BDEB", "#FFD279", "#FF7A90"],
     pattern: "chat",
     stickers: ["ticks", "bubble", "heart", "emoji:😂", "emoji:🙏", "emoji:🎙️"],
+  },
+  {
+    id: "github",
+    name: "GitHub",
+    hint: "Fond sombre, carrés verts, police de code",
+    look: "code",
+    fonts: { display: "mono", body: "inter" },
+    uppercase: false,
+    swatches: [
+      sw("#0D1117", "#E6EDF3", "#39D353", "#04260F", "#161B22", "#E6EDF3"),
+      sw("#238636", "#FFFFFF", "#FFFFFF", "#116329", "#0D1117", "#E6EDF3"),
+      sw("#161B22", "#E6EDF3", "#A371F7", "#12082B", "#0D1117", "#E6EDF3"),
+      sw("#F6F8FA", "#1F2328", "#1F883D", "#FFFFFF", "#FFFFFF", "#1F2328"),
+    ],
+    palette: ["#39D353", "#A371F7", "#58A6FF", "#F78166"],
+    pattern: "cells",
+    stickers: ["sparkle", "star", "emoji:🔥", "emoji:☕", "emoji:🐛", "emoji:🚀"],
+  },
+  {
+    id: "cyborg",
+    name: "Cyborg",
+    hint: "Violet et cyan, l'ère de l'IA",
+    look: "code",
+    fonts: { display: "mono", body: "inter" },
+    uppercase: false,
+    swatches: [
+      sw("#0E0B1F", "#F1EEFF", "#B388FF", "#170B36", "#1B1638", "#F1EEFF"),
+      sw("#6D28D9", "#FFFFFF", "#22D3EE", "#06202B", "#170B36", "#F1EEFF"),
+      sw("#06202B", "#E6FBFF", "#22D3EE", "#06202B", "#0B3140", "#E6FBFF"),
+      sw("#F1EEFF", "#170B36", "#6D28D9", "#FFFFFF", "#FFFFFF", "#170B36"),
+    ],
+    palette: ["#B388FF", "#22D3EE", "#FF6AD5", "#D6FF3C"],
+    pattern: "cells",
+    stickers: ["emoji:🤖", "sparkle", "emoji:⚡", "emoji:🧠", "star", "emoji:✨"],
   },
   {
     id: "studio",
@@ -193,6 +230,7 @@ export const THEME_FOR_TYPE: Record<WrapType, string> = {
   couple_manual: "album",
   organisation: "communaute",
   solo: "pop",
+  github: "github",
 };
 
 export const DEFAULT_THEME_ID = "whatsapp";
@@ -246,6 +284,7 @@ export const FONTS: Record<FontKey, { label: string; cssVar: string; fallback: s
   archivo: { label: "Archivo Black", cssVar: "--font-archivo", fallback: "Arial Black, sans-serif", heavy: "400", regular: "400" },
   caveat: { label: "Caveat", cssVar: "--font-caveat", fallback: "cursive", heavy: "700", regular: "500" },
   playfair: { label: "Playfair", cssVar: "--font-playfair", fallback: "Georgia, serif", heavy: "900", regular: "700" },
+  mono: { label: "JetBrains Mono", cssVar: "--font-jetbrains", fallback: "ui-monospace, Menlo, monospace", heavy: "800", regular: "500" },
 };
 
 export function resolveFont(value: FontValue, theme: Theme): FontKey {

@@ -1,33 +1,40 @@
 "use client";
 
-import { Check, LoaderCircle, LockKeyhole } from "lucide-react";
-import { useActionState } from "react";
+import { Check, Coins, LoaderCircle, LockKeyhole } from "lucide-react";
+import { useActionState, useState } from "react";
 import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES } from "@/lib/server/config";
 import type { FormState } from "@/lib/server/validation";
 import { startCheckout } from "./actions";
 
-type Props = { wrapId: string; email: string; label: string; price: string; period: string; features: string[] };
+type Pack = { key: string; credits: number; price: string; note: string };
+type Props = { wrapId: string; back: string; email: string; packs: Pack[]; selected: string };
 
-export function CheckoutForm({ wrapId, email, label, price, period, features }: Props) {
+export function CheckoutForm({ wrapId, back, email, packs, selected }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(startCheckout, null);
+  const [choice, setChoice] = useState(selected);
+  const pack = packs.find((entry) => entry.key === choice) ?? packs[0];
   return (
     <form action={action} className="mt-6 grid gap-4">
       {wrapId && <input type="hidden" name="wrapId" value={wrapId} />}
-      <div className="rounded-2xl bg-brand-soft p-5 shadow-[inset_0_0_0_2px_var(--color-brand)]">
-        <p className="font-bold">{label}</p>
-        <p className="mt-2 flex items-baseline gap-1.5">
-          <span className="display text-3xl">{price}</span>
-          <span className="text-sm font-semibold text-muted">/ {period}</span>
-        </p>
-        <ul className="mt-3 grid gap-1.5 text-sm text-muted">
-          {features.map((feature) => (
-            <li key={feature} className="flex gap-2">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
-              {feature}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {back && <input type="hidden" name="suite" value={back} />}
+      <fieldset className="grid gap-2 sm:grid-cols-2">
+        <legend className="sr-only">Pack de crédits</legend>
+        {packs.map((entry) => {
+          const on = entry.key === pack.key;
+          return (
+            <label key={entry.key} className={`relative cursor-pointer rounded-2xl p-5 transition-colors ${on ? "bg-brand-soft shadow-[inset_0_0_0_2px_var(--color-brand)]" : "bg-white shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-surface"}`}>
+              <input type="radio" name="pack" value={entry.key} checked={on} onChange={() => setChoice(entry.key)} className="sr-only" />
+              {on && <Check className="absolute right-4 top-4 h-5 w-5 text-brand-deep" />}
+              <span className="flex items-center gap-2 font-bold">
+                <Coins className="h-4 w-4 text-brand-deep" />
+                {entry.credits} crédits
+              </span>
+              <span className="display mt-2 block text-3xl">{entry.price}</span>
+              <span className="mt-1 block text-sm text-muted">{entry.note}</span>
+            </label>
+          );
+        })}
+      </fieldset>
       <div className="card grid gap-4 p-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
@@ -42,7 +49,7 @@ export function CheckoutForm({ wrapId, email, label, price, period, features }: 
       <label>
         <span className="text-sm font-medium">E-mail</span>
         <input name="email" type="email" required defaultValue={email} autoComplete="email" className="field mt-1" />
-        <span className="mt-1 block text-xs text-muted">Votre abonnement est lié à cette adresse. Pas de mot de passe.</span>
+        <span className="mt-1 block text-xs text-muted">Vos crédits sont ajoutés au compte de cette adresse. Pas de mot de passe.</span>
       </label>
       <div>
         <span className="text-sm font-medium">Téléphone (Mobile Money)</span>
@@ -64,7 +71,7 @@ export function CheckoutForm({ wrapId, email, label, price, period, features }: 
       {state?.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn btn-primary py-3 text-base">
         {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
-        {pending ? "Un instant…" : `Payer ${price}`}
+        {pending ? "Un instant…" : `Payer ${pack.price}`}
       </button>
       <p className="text-center text-xs text-muted">Paiement sécurisé par Chariow · Mobile Money ou carte</p>
       </div>
