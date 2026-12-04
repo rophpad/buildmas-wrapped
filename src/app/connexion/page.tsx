@@ -22,7 +22,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<Reco
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-deep">
         <Mail className="h-6 w-6" />
       </span>
-      <h1 className="mt-5 display text-5xl">Retrouvez vos Wraps</h1>
+      <h1 className="mt-5 display text-5xl">Retrouvez vos crédits</h1>
       <p className="mt-2 text-muted">Pas de mot de passe : on vous envoie un lien par e-mail.</p>
       <Suspense>
         <Content searchParams={searchParams} />

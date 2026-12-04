@@ -17,13 +17,13 @@ export function EditorLoader({ params }: { params: Promise<{ id: string }> }) {
     let alive = true;
     (async () => {
       const local = await getLocalWrap(id);
-      let server: ServerState = { exists: false, paid: false, subscribedUntil: null, signedIn: false, credits: 0, unlocked: [], canEdit: true, shareUrl: null };
+      let server: ServerState = { exists: false, paid: false, subscribedUntil: null, signedIn: false, credits: 0, full: false, unlocked: [], canEdit: true, shareUrl: null };
       let remote: Wrap | null = null;
       try {
         const response = await fetch(`/api/wraps/${id}`, { cache: "no-store" });
         if (response.ok) {
           const json = (await response.json()) as ServerState & { document: Wrap | null };
-          server = { exists: json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, signedIn: !!json.signedIn, credits: json.credits ?? 0, unlocked: json.unlocked ?? [], canEdit: json.canEdit, shareUrl: json.shareUrl };
+          server = { exists: json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, signedIn: !!json.signedIn, credits: json.credits ?? 0, full: !!json.full, unlocked: json.unlocked ?? [], canEdit: json.canEdit, shareUrl: json.shareUrl };
           remote = json.document;
         }
       } catch {
@@ -59,13 +59,13 @@ export function EditorLoader({ params }: { params: Promise<{ id: string }> }) {
             <FileQuestion className="h-7 w-7" />
           </span>
           <h1 className="mt-5 display text-4xl">Wrap introuvable</h1>
-          <p className="mt-2 text-muted">Ce brouillon n&apos;est pas sur cet appareil. S&apos;il est dans votre compte, connectez-vous pour le retrouver.</p>
+          <p className="mt-2 text-muted">Ce Wrap n&apos;est pas sur cet appareil. Un Wrap reste sur l&apos;appareil où il a été créé.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href={`/connexion?suite=/editeur/${id}`} className="btn btn-primary">
-              Me connecter
-            </Link>
-            <Link href="/creer" className="btn btn-secondary">
+            <Link href="/creer" className="btn btn-primary">
               Créer un Wrap
+            </Link>
+            <Link href="/mes-wraps" className="btn btn-secondary">
+              Mes Wraps
             </Link>
           </div>
         </div>

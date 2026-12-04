@@ -34,7 +34,7 @@ async function send(to: string, subject: string, html: string, link: string) {
 }
 
 export function sendLoginEmail(to: string, url: string) {
-  return send(to, "Votre lien pour ouvrir WrapCraft", layout("Vos Wraps vous attendent", "Touchez le bouton pour vous connecter. Le lien est valable 30 minutes.", { label: "Ouvrir mes Wraps", url }), url);
+  return send(to, "Votre lien pour ouvrir WrapCraft", layout("Vos Wraps vous attendent", "Touchez le bouton pour vous connecter. Ce lien sert une seule fois, dans les 30 minutes ; ensuite, vous restez connecté jusqu'à ce que vous vous déconnectiez.", { label: "Ouvrir mes Wraps", url }), url);
 }
 
 export function sendCreditsEmail(to: string, url: string, added: number, balance: number) {

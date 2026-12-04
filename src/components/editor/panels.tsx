@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, CheckCheck, Eye, Flower2, Heart, ImagePlus, Image as ImageIcon, LayoutTemplate, LoaderCircle, MessageCircle, Palette, Shapes, Shuffle, Sparkle, Star, Sun, Type, Waves, Zap, type LucideIcon } from "lucide-react";
+import { ChartColumn, CheckCheck, Eye, Flower2, Heart, ImagePlus, Image as ImageIcon, LayoutTemplate, LoaderCircle, Lock, MessageCircle, Palette, Shapes, Shuffle, Sparkle, Star, Sun, Type, Waves, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { STICKERS } from "@/components/slide/SlideStage";
 import { uploadPhoto } from "@/lib/photos";
@@ -27,6 +27,9 @@ type PanelProps = {
   paid: boolean;
   apply: (fn: (w: Wrap) => Wrap, coalesceKey?: string) => void;
   select: (id: string | null) => void;
+  /** The wrap is not opened in full yet: its figures stay out of reach. */
+  locked?: boolean;
+  onUnlock?: () => void;
 };
 
 export function Panel({ id, ...props }: PanelProps & { id: PanelId }) {
@@ -183,6 +186,19 @@ const CHARTS: { key: string; label: string; chart: ChartKind; h: number }[] = [
 
 function StatsPanel(props: PanelProps) {
   const { wrap } = props;
+  if (props.locked) {
+    return (
+      <div className="rounded-2xl bg-surface p-5 text-center">
+        <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink">
+          <Lock className="h-5 w-5" />
+        </span>
+        <p className="mt-3 font-semibold">Chiffres verrouillés</p>
+        <button type="button" onClick={props.onUnlock} className="btn btn-primary mt-4 w-full">
+          Débloquer le Wrap
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
       <div>

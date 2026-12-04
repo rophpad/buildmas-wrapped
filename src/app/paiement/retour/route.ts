@@ -21,7 +21,11 @@ export async function GET(request: NextRequest) {
   if (!result) redirect("/mes-wraps");
   const { wrapId, userId, product } = result.payment;
   if (!result.paid) {
-    if (result.status === "failed" || result.status === "abandoned") redirect(`/paiement?erreur=paiement-annule&pack=${encodeURIComponent(product)}${wrapId ? `&wrap=${wrapId}` : ""}`);
+    if (result.status === "failed" || result.status === "abandoned") {
+      // Still the way back to where the buyer was, for the next try.
+      const again = insidePath((await getSession()).checkoutReturn);
+      redirect(`/paiement?erreur=paiement-annule&pack=${encodeURIComponent(product)}${wrapId ? `&wrap=${wrapId}` : again ? `&suite=${encodeURIComponent(again)}` : ""}`);
+    }
     redirect(waiting);
   }
 

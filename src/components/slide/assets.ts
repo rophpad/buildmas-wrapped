@@ -93,5 +93,7 @@ export function useImage(url: string | undefined) {
       alive = false;
     };
   }, [url]);
-  return url && cache.get(url) ? cache.get(url)! : image;
+  // No url, no image: a photo that was removed must not stay on screen.
+  if (!url) return null;
+  return cache.get(url) ?? image;
 }

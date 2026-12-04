@@ -1,6 +1,7 @@
 import { dayName, formatNumber, MONTH_INITIALS } from "@/lib/format";
 import type { Counted } from "@/lib/stats/compute";
 import { big, body, card, chart, headline, hero, INNER, kicker, M, portrait, rows, slide, sticker, tag } from "./blocks";
+import { STOCK } from "./stock";
 import { THEME_FOR_TYPE } from "./themes";
 import type { Element, Fact, Slide, TextElement, Wrap } from "./types";
 
@@ -65,7 +66,7 @@ function list(values: FormValues, key: string, needs: string) {
 
 export const present = (elements: (Element | null | false | "" | undefined)[]) => elements.filter(Boolean) as Element[];
 
-function cover(kick: string, title: string, mask: "circle" | "arch" | "blob", stickerId: string, url: string, note: string, text: string) {
+export function cover(kick: string, title: string, mask: "circle" | "arch" | "blob", stickerId: string, url: string, note: string, text: string) {
   return present([
     kicker(kick),
     headline(title, 300, 170, 300),
@@ -126,7 +127,7 @@ export function bars(kick: string, title: string, dataKey: string, text: string)
   ]);
 }
 
-function closing(kick: string, title: string, stickerId: string, url: string, text: string) {
+export function closing(kick: string, title: string, stickerId: string, url: string, text: string) {
   return present([kicker(kick), headline(title, 300, 200), ...portrait("circle", stickerId, url, 700, 540), text && body(text, 1340, 54, 380)]);
 }
 
@@ -136,6 +137,11 @@ export class Deck {
   facts: Fact[] = [];
   add(templateId: string, elements: Element[], durationMs = 4500) {
     this.slides.push(slide(templateId, this.slides.length, elements, durationMs));
+  }
+  /** A slide over a photo that fills it (its text then turns white, see SlideStage). */
+  photo(templateId: string, elements: Element[], backdrop: string, durationMs = 4500) {
+    this.add(templateId, elements, durationMs);
+    this.slides[this.slides.length - 1].background.imageUrl = backdrop;
   }
   fact(key: string, label: string, value: string, emoji: string) {
     if (value) this.facts.push({ key, label, value, emoji });
@@ -180,15 +186,17 @@ function buildBusiness(v: FormValues, deck: Deck) {
     .sort((a, b) => b.value - a.value);
   const months = (Array.isArray(v.months) ? v.months : []).map((row) => toNumber(row.value) ?? 0);
 
+  // Stock photos sit behind the figures; the cover stays the business's own (its logo or photo).
+  const photos = STOCK.business;
   deck.add("business/cover", cover(`Bilan ${YEAR}`, name, "arch", "star", str(v, "photo"), str(v, "tagline"), `Notre année ${YEAR}, en chiffres. Et c'est grâce à vous.`));
   if (clients) {
-    deck.add("business/clients", number("Clients", "Vous étiez", formatNumber(clients), "clients", `Merci à chacun de vous pour votre confiance en ${YEAR}.`, "🙏"));
+    deck.photo("business/clients", number("Clients", "Vous étiez", formatNumber(clients), "clients", `Merci à chacun de vous pour votre confiance en ${YEAR}.`, "🙏"), photos.clients);
     deck.fact("clients", "clients", formatNumber(clients), "🙏");
   }
   if (orders) {
     const perDay = orders / 365;
     const rhythm = perDay >= 1 ? `Soit ${formatNumber(perDay)} par jour, toute l'année.` : `Soit ${formatNumber(orders / 52)} par semaine, toute l'année.`;
-    deck.add("business/orders", number("Commandes", "Ensemble, on a servi", formatNumber(orders), "commandes", rhythm, "📦"));
+    deck.photo("business/orders", number("Commandes", "Ensemble, on a servi", formatNumber(orders), "commandes", rhythm, "📦"), photos.orders);
     deck.fact("orders", "commandes", formatNumber(orders), "📦");
   }
   if (best) {
@@ -204,12 +212,12 @@ function buildBusiness(v: FormValues, deck: Deck) {
     deck.add("business/months", bars("Notre mois record", MONTHS[top], "months", `En ${MONTHS[top]}, on a battu tous nos records : ${formatNumber(months[top])}.`));
   }
   if (team) {
-    deck.add("business/team", number("L'équipe", "Derrière chaque commande", formatNumber(team), team > 1 ? "personnes" : "personne", "Une équipe qui a tout donné cette année.", "💪"));
+    deck.photo("business/team", number("L'équipe", "Derrière chaque commande", formatNumber(team), team > 1 ? "personnes" : "personne", "Une équipe qui a tout donné cette année.", "💪"), photos.team);
     deck.fact("team", "personnes dans l'équipe", formatNumber(team), "💪");
   }
   if (str(v, "thanks")) deck.add("business/thanks", words("Merci", "Un mot pour vous", str(v, "thanks"), ""));
   if (str(v, "teaser")) deck.add("business/teaser", words(String(YEAR + 1), "Et l'année prochaine ?", str(v, "teaser"), "On vous en dit plus très vite."));
-  deck.add("business/closing", closing(name, "Merci !", "heart", "", `Rendez-vous en ${YEAR + 1}.`));
+  deck.add("business/closing", closing(name, "Merci !", "heart", photos.thanks, `Rendez-vous en ${YEAR + 1}.`));
   return name;
 }
 

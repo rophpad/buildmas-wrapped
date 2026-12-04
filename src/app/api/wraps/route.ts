@@ -20,7 +20,7 @@ export async function GET() {
   });
 }
 
-/** Saves a wrap on the server (before unlocking an export or sharing). */
+/** Saves a wrap on the server: needed for its share link, which shows the slides to other people. */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { document?: unknown } | null;
   const doc = validateDocument(body?.document);

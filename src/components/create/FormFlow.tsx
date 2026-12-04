@@ -4,11 +4,10 @@ import { ArrowRight, ImagePlus, LoaderCircle, Plus, Sparkles, Trash2, Wand2, X }
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FlowHeader } from "@/components/FlowHeader";
-import { CreateGate, useCreateNote } from "./CreateGate";
+import { CreditNote, useCreateNote } from "./CreditNote";
 import { track } from "@/lib/analytics";
 import { uploadPhoto } from "@/lib/photos";
-import { GenerationError, registerWrap } from "@/lib/wrap/generation";
-import { saveLocalWrap } from "@/lib/wrap/local-store";
+import { saveNewWrap } from "@/lib/wrap/new-wrap";
 import { emptyValues, exampleValues, type Field, FORMS, type FormValues, generateManualWrap, type ManualKind, MONTH_LABELS, type Row } from "@/lib/wrap/manual";
 
 type ListField = Extract<Field, { kind: "list" }>;
@@ -16,9 +15,9 @@ type ListField = Extract<Field, { kind: "list" }>;
 /** The create screen of every wrap made from a form. */
 export function FormFlow({ kind }: { kind: ManualKind }) {
   return (
-    <CreateGate>
+    <CreditNote>
       <Form kind={kind} />
-    </CreateGate>
+    </CreditNote>
   );
 }
 
@@ -46,12 +45,11 @@ function Form({ kind }: { kind: ManualKind }) {
     setError(null);
     try {
       const wrap = generateManualWrap({ id: id(), kind, values });
-      await registerWrap(wrap.id);
-      await saveLocalWrap(wrap);
+      await saveNewWrap(wrap);
       track("wrap_generated", { type: kind, slides: wrap.slides.length });
       router.push(`/editeur/${wrap.id}`);
-    } catch (caught) {
-      setError(caught instanceof GenerationError ? caught.message : "Le Wrap n'a pas pu être créé. Réessayez.");
+    } catch {
+      setError("Le Wrap n'a pas pu être créé. Réessayez.");
       setBusy(false);
     }
   }
@@ -90,11 +88,11 @@ function Form({ kind }: { kind: ManualKind }) {
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted">
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span className="truncate">{note}</span>
+          <p className="flex min-w-0 items-center gap-2 text-xs leading-snug text-muted sm:text-sm">
+            <Sparkles className="hidden h-4 w-4 shrink-0 sm:block" />
+            <span className="line-clamp-2">{note}</span>
           </p>
-          <button type="button" disabled={busy} onClick={() => void create()} className="btn btn-primary shrink-0 px-6">
+          <button type="button" disabled={busy} onClick={() => void create()} className="btn btn-primary shrink-0 px-4 sm:px-6">
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
             Créer mon Wrap
             <ArrowRight className="h-4 w-4" />
@@ -143,7 +141,7 @@ function FieldInput({ field, value, onChange, wrapId }: { field: Field; value: s
   );
 }
 
-function PhotoInput({ url, onChange, wrapId, compact }: { url: string; onChange: (url: string) => void; wrapId: () => string; compact?: boolean }) {
+export function PhotoInput({ url, onChange, wrapId, compact }: { url: string; onChange: (url: string) => void; wrapId: () => string; compact?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

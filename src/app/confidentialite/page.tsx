@@ -10,7 +10,7 @@ const STORED = [
   "Les phrases et mots que vous gardez sur vos slides (par exemple vos 5 mots préférés).",
   "Les photos que vous ajoutez vous-même.",
   "Pour un Wrap GitHub : les chiffres tirés des données publiques du compte (contributions, commits, dépôts).",
-  "Votre e-mail : il sert de compte et il est demandé avant de créer un Wrap. Avec lui, le nombre de Wraps créés et vos crédits.",
+  "Votre e-mail, seulement si vous achetez des crédits : il sert à les retrouver, rien d'autre. Aucun compte n'est demandé pour créer un Wrap.",
 ];
 const NEVER = [
   "Le fichier de la discussion : il est lu dans votre navigateur et n'est jamais envoyé.",
@@ -39,12 +39,12 @@ export default function PrivacyPage() {
         </span>
         <h1 className="mt-4 display text-5xl sm:text-6xl">Vos messages ne sont lus par personne</h1>
         <p className="mt-4 max-w-2xl text-muted">
-          Pas par nous, pas par une IA. WrapCraft n&apos;utilise aucune intelligence artificielle : il compte. Tout le calcul se fait sur votre téléphone : seul le fait qu&apos;un Wrap a été créé est signalé au serveur, pour compter vos crédits.
+          Pas par nous, pas par une IA. WrapCraft n&apos;utilise aucune intelligence artificielle : il compte. Tout le calcul se fait sur votre téléphone, et vos Wraps y restent : notre serveur ne connaît que votre e-mail et vos crédits.
         </p>
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           <section className="card p-6">
             <h2 className="font-semibold">Ce qui est enregistré</h2>
-            <p className="mt-1 text-sm text-muted">Sur votre appareil d&apos;abord. Sur nos serveurs seulement si vous payez, vous connectez ou partagez.</p>
+            <p className="mt-1 text-sm text-muted">Sur votre appareil. Les slides d&apos;un Wrap n&apos;arrivent sur nos serveurs que si vous créez son lien de partage.</p>
             <ul className="mt-5 grid gap-3 text-sm">
               {STORED.map((s) => (
                 <li key={s} className="flex gap-3">

@@ -3,7 +3,7 @@ import type { ChatStats, Counted } from "@/lib/stats/compute";
 export const CANVAS_W = 1080;
 export const CANVAS_H = 1920;
 
-export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github";
+export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github" | "basket";
 
 export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono";
 
@@ -107,6 +107,7 @@ export type Slide = {
   durationMs: number;
   /** Which color set of the theme this slide uses. */
   swatch: number;
+  /** With a photo (`imageUrl`), the slide is darkened a little and its "$ink" texts are drawn white. */
   background: { color: ColorValue; imageUrl?: string; pattern?: BackgroundPattern };
   elements: Element[];
 };

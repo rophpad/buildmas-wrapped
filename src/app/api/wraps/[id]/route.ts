@@ -6,7 +6,7 @@ import { canEditWrap, findWrap, stateFor, upsertWrap, validateDocument } from "@
 export async function GET(_request: Request, ctx: RouteContext<"/api/wraps/[id]">) {
   const { id } = await ctx.params;
   const row = await findWrap(id);
-  const state = await stateFor(row);
+  const state = await stateFor(row, id);
   return Response.json({ ...state, document: row && state.canEdit ? row.document : null });
 }
 

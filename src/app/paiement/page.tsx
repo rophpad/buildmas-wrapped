@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/PageShell";
 import { formatPrice } from "@/lib/format";
-import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack } from "@/lib/pricing";
+import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack, packUses } from "@/lib/pricing";
 import { insidePath } from "@/lib/server/magic-link";
 import { currentUser } from "@/lib/server/session";
 import { canEditWrap, findWrap } from "@/lib/server/wraps";
@@ -20,9 +20,7 @@ const ERRORS: Record<string, string> = {
 
 /** What a pack is enough for, in a few words. */
 function packNote(credits: number) {
-  const images = Math.floor(credits / CREDIT_COSTS.images);
-  const videos = Math.floor(credits / CREDIT_COSTS.video);
-  return `${images} export${images > 1 ? "s" : ""} en images, ou ${videos} en vidéo`;
+  return packUses(credits).images;
 }
 
 async function Checkout({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -47,8 +45,8 @@ async function Checkout({ searchParams }: { searchParams: Promise<Record<string,
     <>
       <h1 className="display text-4xl sm:text-5xl">Achetez des crédits</h1>
       <p className="mt-2 text-muted">
-        {wrap ? `Pour exporter « ${wrap.title} ». ` : ""}
-        Un nouveau Wrap coûte {creditLabel(CREDIT_COSTS.wrap)}, l&apos;export en images {CREDIT_COSTS.images}, l&apos;export en vidéo {CREDIT_COSTS.video}. Les crédits restent sur votre compte, sans date limite.
+        {wrap ? `Pour « ${wrap.title} ». ` : ""}
+        Un Wrap coûte {creditLabel(CREDIT_COSTS.wrap)}, son export en images {CREDIT_COSTS.images}, son export en vidéo {CREDIT_COSTS.video}. Les crédits restent sur votre compte, sans date limite.
       </p>
       {user && (
         <p className="mt-4 flex items-center gap-2 text-sm font-semibold">

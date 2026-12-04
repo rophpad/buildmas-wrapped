@@ -1,4 +1,5 @@
 import type { ChatStats } from "@/lib/stats/compute";
+import { BASKET_SAMPLE, generateBasketWrap } from "./basket";
 import { generateWrap } from "./generate";
 import { FORMS, generateManualWrap, type ManualKind } from "./manual";
 import type { Wrap } from "./types";
@@ -51,12 +52,13 @@ const SAMPLE_STATS: ChatStats = {
   group: { joined: 0, left: 0, subjectChanges: 0, goneIds: [] },
 };
 
-export type SampleKind = "couple" | ManualKind;
+export type SampleKind = "couple" | "basket" | ManualKind;
 
 const COUPLE_PHOTO = "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=900&q=70";
 
 /** A finished example of each kind of wrap, in its own style. */
 export function sampleWrap(kind: SampleKind = "couple", themeId?: string): Wrap {
+  if (kind === "basket") return generateBasketWrap({ id: "sample-basket", values: BASKET_SAMPLE, themeId });
   if (kind !== "couple") return generateManualWrap({ id: `sample-${kind}`, kind, values: FORMS[kind].sample, themeId });
   const wrap = generateWrap({
     id: "sample-wrap",

@@ -1,9 +1,11 @@
 /**
  * WrapCraft is paid with credits, bought in packs and kept on the account.
  *
- * - The first Wrap of an account is free to create. Each one after costs a credit.
- * - Exporting costs credits, once per format and per Wrap: after that the
- *   format can be downloaded again and again.
+ * - A Wrap costs a credit. An account that has one spends it when the Wrap is
+ *   created. Without credits the Wrap is still made, but only its first slides
+ *   (FREE_SLIDES) show until a credit is spent on it.
+ * - Exporting a Wrap costs credits, once per format and per Wrap: after that
+ *   the format can be downloaded again and again.
  * - Editing, previewing and all themes cost nothing.
  *
  * Each pack is one Chariow product ("license" type, so the same customer can
@@ -12,8 +14,16 @@
  */
 export const CREDIT_COSTS = { wrap: 1, images: 3, video: 5 } as const;
 
+/** Slides of a Wrap made without credits that can be seen and edited before a credit is spent on it. */
+export const FREE_SLIDES = 3;
+
+/** A Wrap this short has nothing to hide: it needs no opening. */
+export function needsOpening(slides: number) {
+  return slides > FREE_SLIDES;
+}
+
 export const CREDIT_PACKS = [
-  { key: "pack5", credits: 5, amount: 500, env: "CHARIOW_PRODUCT_CREDITS_5" },
+  { key: "pack5", credits: 5, amount: 600, env: "CHARIOW_PRODUCT_CREDITS_5" },
   { key: "pack15", credits: 15, amount: 1000, env: "CHARIOW_PRODUCT_CREDITS_15" },
 ] as const;
 
@@ -26,6 +36,17 @@ export function findPack(key: unknown): CreditPack | undefined {
 /** The cheapest pack that covers what is missing (the biggest one when none does). */
 export function packFor(missing: number): CreditPack {
   return CREDIT_PACKS.find((pack) => pack.credits >= missing) ?? CREDIT_PACKS[CREDIT_PACKS.length - 1];
+}
+
+/** What a pack is enough for, counting whole Wraps: created, then exported. */
+export function packUses(credits: number) {
+  const images = Math.floor(credits / (CREDIT_COSTS.wrap + CREDIT_COSTS.images));
+  const videos = Math.floor(credits / (CREDIT_COSTS.wrap + CREDIT_COSTS.video));
+  const plural = (n: number) => (n > 1 ? "s" : "");
+  return {
+    images: `${images} Wrap${plural(images)} créé${plural(images)} et exporté${plural(images)} en images`,
+    other: videos > 0 ? `Ou ${videos} en vidéo avec musique` : `Ou ${credits} Wraps à créer`,
+  };
 }
 
 /** "1 crédit", "5 crédits" */

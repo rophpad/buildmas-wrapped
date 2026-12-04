@@ -41,10 +41,12 @@ type Props = {
   onOpenEdit: () => void;
   onOpenDesign: () => void;
   slideActions: { onMove: (d: 1 | -1) => void; onDuplicate: () => void; onHide: () => void; onDelete: () => void };
+  /** False while the wrap is not opened in full: slides stay where they are. */
+  canArrange?: boolean;
 };
 
 /** Contextual toolbar shown above the canvas. */
-export function ContextBar({ wrap, slide, slideIndex, selected, apply, select, onOpenEdit, onOpenDesign, slideActions }: Props) {
+export function ContextBar({ wrap, slide, slideIndex, selected, apply, select, onOpenEdit, onOpenDesign, slideActions, canArrange = true }: Props) {
   const theme = getTheme(wrap.themeId);
   const color = (token: string | null | undefined) => (token ? resolveColor(token, theme, slide.swatch) : "transparent");
 
@@ -57,21 +59,21 @@ export function ContextBar({ wrap, slide, slideIndex, selected, apply, select, o
           <span className="hidden sm:inline">Mise en page</span>
         </Tool>
         <Divider />
-        <span className="px-2 text-xs font-medium text-muted">Slide {slideIndex + 1}</span>
+        <span className="whitespace-nowrap px-2 max-[339px]:hidden text-xs font-medium text-muted">Slide {slideIndex + 1}</span>
         <div className="ml-auto flex items-center gap-0.5">
-          <Tool label="Déplacer à gauche" disabled={slideIndex === 0} onClick={() => slideActions.onMove(-1)}>
+          <Tool label="Déplacer à gauche" disabled={!canArrange || slideIndex === 0} onClick={() => slideActions.onMove(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Tool>
-          <Tool label="Déplacer à droite" disabled={slideIndex === wrap.slides.length - 1} onClick={() => slideActions.onMove(1)}>
+          <Tool label="Déplacer à droite" disabled={!canArrange || slideIndex === wrap.slides.length - 1} onClick={() => slideActions.onMove(1)}>
             <ArrowRight className="h-4 w-4" />
           </Tool>
-          <Tool label={slide.hidden ? "Afficher la slide" : "Masquer la slide"} active={slide.hidden} onClick={slideActions.onHide}>
+          <Tool label={slide.hidden ? "Afficher la slide" : "Masquer la slide"} active={slide.hidden} disabled={!canArrange} onClick={slideActions.onHide}>
             {slide.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </Tool>
-          <Tool label="Dupliquer la slide" onClick={slideActions.onDuplicate}>
+          <Tool label="Dupliquer la slide" disabled={!canArrange} onClick={slideActions.onDuplicate}>
             <Copy className="h-4 w-4" />
           </Tool>
-          <Tool label="Supprimer la slide" disabled={wrap.slides.length <= 1} onClick={slideActions.onDelete} danger>
+          <Tool label="Supprimer la slide" disabled={!canArrange || wrap.slides.length <= 1} onClick={slideActions.onDelete} danger>
             <Trash2 className="h-4 w-4" />
           </Tool>
         </div>

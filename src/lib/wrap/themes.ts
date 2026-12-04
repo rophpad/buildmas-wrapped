@@ -120,6 +120,23 @@ export const THEMES: Theme[] = [
     stickers: ["eyes", "star", "bolt", "sparkle", "burst", "heart"],
   },
   {
+    id: "parquet",
+    name: "Parquet",
+    hint: "Orange ballon, noir, lettres de maillot",
+    look: "flat",
+    fonts: { display: "anton", body: "inter" },
+    uppercase: true,
+    swatches: [
+      sw("#111111", "#FFFFFF", "#FF7A1A", "#111111", "#FFFFFF", "#111111"),
+      sw("#FF7A1A", "#111111", "#111111", "#FFFFFF", "#FFFFFF", "#111111"),
+      sw("#F3E9DA", "#111111", "#FF7A1A", "#111111", "#111111", "#FFFFFF"),
+      sw("#1F3FA8", "#FFFFFF", "#FFC531", "#111111", "#FFFFFF", "#111111"),
+    ],
+    palette: ["#FF7A1A", "#FFC531", "#1F3FA8", "#111111"],
+    pattern: "lines",
+    stickers: ["emoji:🏀", "emoji:🔥", "emoji:🏆", "star", "bolt", "eyes"],
+  },
+  {
     id: "album",
     name: "Album",
     hint: "Pastels, photos encadrées, étiquettes",
@@ -231,6 +248,7 @@ export const THEME_FOR_TYPE: Record<WrapType, string> = {
   organisation: "communaute",
   solo: "pop",
   github: "github",
+  basket: "parquet",
 };
 
 export const DEFAULT_THEME_ID = "whatsapp";

@@ -47,6 +47,8 @@
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.035em;
+  /* No single word (or a lone "?") left on the last line of a heading. */
+  text-wrap: balance;
 }
 
 @utility bg-brand-gradient {

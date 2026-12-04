@@ -40,6 +40,15 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/github",
   },
   {
+    type: "basket",
+    title: "Basketteur",
+    pitch: "Dix questions, une minute : ton profil de joueur, tes notes sur 99 et ton excuse préférée.",
+    source: "Quiz en 10 questions",
+    slides: "13 à 15 slides",
+    tint: "bg-brand-soft text-brand-deep",
+    href: "/creer/basket",
+  },
+  {
     type: "custom",
     title: "Sur mesure",
     pitch: "Vos questions, vos réponses : une amitié, un voyage, une équipe, un bébé.",

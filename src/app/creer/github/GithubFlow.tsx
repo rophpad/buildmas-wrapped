@@ -3,14 +3,13 @@
 import { AlertCircle, ArrowRight, Bot, CalendarDays, Check, LoaderCircle, ShieldCheck, Swords, UsersRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CreateGate, useCreateNote } from "@/components/create/CreateGate";
+import { CreditNote, useCreateNote } from "@/components/create/CreditNote";
 import { FlowHeader } from "@/components/FlowHeader";
 import { track } from "@/lib/analytics";
 import { fetchAiSignals, fetchHistory, fetchRepo, fetchUser, GithubError, parseLogin, parseRepo, watchWaiting } from "@/lib/github/api";
 import { devStats, repoStats, type DevStats } from "@/lib/github/stats";
 import { generateGithubWrap, type GithubMode, type GithubSource } from "@/lib/wrap/github";
-import { GenerationError, registerWrap } from "@/lib/wrap/generation";
-import { saveLocalWrap } from "@/lib/wrap/local-store";
+import { saveNewWrap } from "@/lib/wrap/new-wrap";
 
 const YEAR = 2026;
 
@@ -27,7 +26,7 @@ const LOADING_LINES = ["Lecture du profil", "Lecture des commits", "Calcul des s
 class FlowError extends Error {}
 
 function message(error: unknown, mode: GithubMode) {
-  if (error instanceof FlowError || error instanceof GenerationError) return error.message;
+  if (error instanceof FlowError) return error.message;
   if (error instanceof GithubError) {
     if (error.code === "not_found") return mode === "repo" ? "Ce dépôt n'existe pas, ou il est privé." : "Ce compte GitHub n'existe pas.";
     if (error.code === "rate_limit") return "GitHub limite le nombre de lectures depuis votre connexion. Patientez quelques minutes, puis réessayez.";
@@ -38,9 +37,9 @@ function message(error: unknown, mode: GithubMode) {
 
 export function GithubFlow() {
   return (
-    <CreateGate>
+    <CreditNote>
       <Flow />
-    </CreateGate>
+    </CreditNote>
   );
 }
 
@@ -108,9 +107,7 @@ function Flow() {
     try {
       const today = new Date().toISOString().slice(0, 10);
       const wrap = generateGithubWrap({ id: crypto.randomUUID(), ...(await source(today)) });
-      // Counted only now: a GitHub read that fails costs nothing.
-      await registerWrap(wrap.id);
-      await saveLocalWrap(wrap);
+      await saveNewWrap(wrap);
       track("wrap_generated", { type: "github", mode, slides: wrap.slides.length });
       router.push(`/editeur/${wrap.id}`);
     } catch (caught) {
@@ -194,10 +191,10 @@ function Flow() {
 
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <p className="min-w-0 truncate text-sm text-muted" aria-live="polite">
+            <p className="line-clamp-2 min-w-0 text-xs leading-snug text-muted sm:text-sm" aria-live="polite">
               {!busy ? note : waiting !== null ? `GitHub fait patienter : reprise dans ${waiting} s` : `${LOADING_LINES[line]}…`}
             </p>
-            <button type="submit" disabled={busy} className="btn btn-primary shrink-0 px-6">
+            <button type="submit" disabled={busy} className="btn btn-primary shrink-0 px-4 sm:px-6">
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
               Créer mon Wrap
               {!busy && <ArrowRight className="h-4 w-4" />}

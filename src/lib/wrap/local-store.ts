@@ -3,9 +3,9 @@
 import type { Wrap } from "./types";
 
 /*
- * Drafts live in IndexedDB, on the device. Creating one only tells the server
- * its id (to count it); the slides are sent when an export is unlocked or the
- * wrap is shared.
+ * Drafts live in IndexedDB, on the device. Creating one tells the server
+ * nothing: it learns the wrap's id when all its slides are unlocked, and gets
+ * the slides when an export is unlocked or the wrap is shared.
  */
 
 const DB_NAME = "wrap";

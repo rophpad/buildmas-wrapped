@@ -1,29 +1,31 @@
 "use client";
 
-import { ChevronLeft, CloudCheck, CloudOff, Crown, Download, EyeOff, LoaderCircle, Play, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
+import { ChevronLeft, CloudCheck, CloudOff, Crown, Download, EyeOff, LoaderCircle, Lock, Play, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StoryPlayer } from "@/components/player/StoryPlayer";
 import { LazySlide } from "@/components/slide/LazySlide";
 import { track } from "@/lib/analytics";
-import type { ExportFormat } from "@/lib/pricing";
+import { CREDIT_COSTS, type ExportFormat, FREE_SLIDES, needsOpening } from "@/lib/pricing";
 import { blankSlide } from "@/lib/wrap/generate";
 import { saveLocalWrap } from "@/lib/wrap/local-store";
 import { duplicateElement, duplicateSlide, insertSlide, moveSlide, removeElement, removeSlide, updateElement, updateSlide } from "@/lib/wrap/ops";
 import type { Element, Wrap } from "@/lib/wrap/types";
 import { ContextBar } from "./ContextBar";
 import { ExportDialog } from "./ExportDialog";
+import { OpenDialog } from "./OpenDialog";
 import { Panel, type PanelId, PANELS } from "./panels";
 import { Properties } from "./Properties";
 import { SlideStrip } from "./SlideStrip";
 import { useHistory } from "./useHistory";
 
 /**
- * `unlocked`: formats of this wrap paid for with credits. `credits`: what the signed-in account has left.
+ * `full`: the account has spent a credit on this wrap, every slide is visible. `unlocked`: export formats of this wrap
+ * paid for with credits. `credits`: what the signed-in account has left.
  * `paid`: the account still has a subscription sold before credits, which opens everything.
  */
-export type ServerState = { exists: boolean; paid: boolean; subscribedUntil: string | null; signedIn: boolean; credits: number; unlocked: ExportFormat[]; canEdit: boolean; shareUrl: string | null };
+export type ServerState = { exists: boolean; paid: boolean; subscribedUntil: string | null; signedIn: boolean; credits: number; full: boolean; unlocked: ExportFormat[]; canEdit: boolean; shareUrl: string | null };
 
 type Props = { initial: Wrap; server: ServerState };
 
@@ -60,8 +62,9 @@ export function Editor({ initial, server: initialServer }: Props) {
   const [panel, setPanel] = useState<PanelId | "edit">("modeles");
   const [sheet, setSheet] = useState<PanelId | "props" | null>(null);
   const [preview, setPreview] = useState(false);
-  // Back from a payment ("?paye=1"): open the export dialog straight away.
+  // Back from buying credits ("?paye=1"): carry on with what they were bought for.
   const [exporting, setExporting] = useState(() => new URLSearchParams(window.location.search).has("paye"));
+  const autoOpened = useRef(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [unlocking, setUnlocking] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -72,6 +75,9 @@ export function Editor({ initial, server: initialServer }: Props) {
   const slideIndex = wrap.slides.findIndex((s) => s.id === slide.id);
   const selected: Element | null = slide.elements.find((e) => e.id === selectedId) ?? null;
   const paid = server.paid;
+  // A wrap made without credits shows its first slides: the others are blurred, and slides stay in place, until a credit is spent on it.
+  const locked = !paid && !server.full && needsOpening(wrap.slides.length);
+  const blurred = locked && slideIndex >= FREE_SLIDES;
   // The big watermark stays until an export of this wrap is paid for; then the small credit can be hidden.
   const opened = paid || server.unlocked.length > 0;
   const watermark = opened ? (wrap.hideCredit ? "none" : "credit") : "full";
@@ -90,16 +96,24 @@ export function Editor({ initial, server: initialServer }: Props) {
       .then((response) => (response.ok ? (response.json() as Promise<ServerState>) : null))
       .then((json) => {
         if (!alive) return;
-        if (json) setServer((s) => ({ ...json, exists: s.exists || json.exists, shareUrl: json.shareUrl ?? s.shareUrl }));
+        if (json) setServer((s) => ({ ...json, exists: s.exists || json.exists, full: s.full || !!json.full, shareUrl: json.shareUrl ?? s.shareUrl }));
         setUnlocking(false);
+        // The credits just bought were for this wrap: spend one on it without asking again.
+        // The address is read now: this screen may have been kept as it was while the payment page was shown.
+        const backFromPayment = new URLSearchParams(window.location.search).has("paye");
+        if (json && backFromPayment && !autoOpened.current && !json.paid && !json.full && json.credits >= CREDIT_COSTS.wrap && needsOpening(initial.slides.length)) {
+          autoOpened.current = true;
+          void openFull();
+        }
       })
       .catch(() => alive && setUnlocking(false));
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per wrap
   }, [initial.id]);
 
-  // Autosave: on the device right away, on the server once the wrap is there.
+  // Autosave: on the device right away, and on the server when the wrap has a share link there.
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -161,6 +175,9 @@ export function Editor({ initial, server: initialServer }: Props) {
       } else if (mod && e.key.toLowerCase() === "y" && !typing) {
         e.preventDefault();
         history.redo();
+      } else if (blurred) {
+        // A blurred slide cannot be edited.
+        if (e.key === "Escape") setSelectedId(null);
       } else if (!typing && selectedId && (e.key === "Delete" || e.key === "Backspace")) {
         e.preventDefault();
         apply((w) => removeElement(w, slide.id, selectedId));
@@ -182,56 +199,53 @@ export function Editor({ initial, server: initialServer }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [apply, history, selectedId, slide]);
+  }, [apply, blurred, history, selectedId, slide]);
 
   function goToSlide(id: string) {
     setSlideId(id);
     setSelectedId(null);
   }
 
-  async function ensureOnServer(): Promise<boolean> {
-    try {
-      const response = await fetch(`/api/wraps`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ document: wrap }),
-      });
-      if (!response.ok) return false;
-      const json = (await response.json()) as ServerState;
-      setServer(json);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Goes to the payment page to buy a pack of credits, and comes back to this wrap. */
+  /** Goes to the payment page to buy a pack of credits, and comes back to this wrap. The wrap itself stays on the device. */
   async function buyCredits(pack?: string) {
     setUnlocking(true);
     await saveLocalWrap(wrap);
-    const ok = await ensureOnServer();
-    if (!ok) {
-      setUnlocking(false);
-      alert("Impossible de préparer le paiement. Vérifiez votre connexion et réessayez.");
-      return;
-    }
     track("checkout_started", { offer: pack ?? "credits" });
-    router.push(`/paiement?wrap=${wrap.id}${pack ? `&pack=${pack}` : ""}`);
+    router.push(`/paiement?suite=${encodeURIComponent(`/editeur/${wrap.id}?paye=1`)}${pack ? `&pack=${pack}` : ""}`);
   }
 
-  /** Spends credits to open one format of this wrap. Returns what went wrong, or null. */
-  async function unlock(format: ExportFormat): Promise<string | null> {
+  /** Spends a credit to open every slide of this wrap. Returns what went wrong, or null. */
+  async function openFull(): Promise<string | null> {
     await saveLocalWrap(wrap);
-    if (!(await ensureOnServer())) return "Vérifiez votre connexion, puis réessayez.";
     try {
-      const response = await fetch(`/api/wraps/${wrap.id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format }) });
+      const response = await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
       if (!response.ok || !json) {
         // The balance shown was out of date (credits spent elsewhere).
         if (response.status === 402 && typeof json?.credits === "number") setServer((s) => ({ ...s, credits: json.credits }));
         return json?.error ?? "Le déblocage a échoué. Réessayez.";
       }
-      setServer(json);
+      setServer((s) => ({ ...json, exists: s.exists || json.exists, shareUrl: json.shareUrl ?? s.shareUrl }));
+      setExporting(false);
+      track("wrap_opened", { slides: wrap.slides.length });
+      return null;
+    } catch {
+      return "Vérifiez votre connexion, puis réessayez.";
+    }
+  }
+
+  /** Spends credits to open one format of this wrap. Returns what went wrong, or null. */
+  async function unlock(format: ExportFormat): Promise<string | null> {
+    await saveLocalWrap(wrap);
+    try {
+      const response = await fetch(`/api/wraps/${wrap.id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format, slides: wrap.slides.length }) });
+      const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
+      if (!response.ok || !json) {
+        // The balance shown was out of date (credits spent elsewhere).
+        if (response.status === 402 && typeof json?.credits === "number") setServer((s) => ({ ...s, credits: json.credits }));
+        return json?.error ?? "Le déblocage a échoué. Réessayez.";
+      }
+      setServer((s) => ({ ...json, exists: s.exists || json.exists, shareUrl: json.shareUrl ?? s.shareUrl }));
       track("export_unlocked", { format });
       return null;
     } catch {
@@ -259,8 +273,10 @@ export function Editor({ initial, server: initialServer }: Props) {
     return sharing.current;
   }
 
-  const panelProps = { wrap, slide, selected, paid, apply, select };
+  const panelProps = { wrap, slide, selected, paid, apply, select, locked, onUnlock: () => setExporting(true) };
   const visibleCount = useMemo(() => wrap.slides.filter((s) => !s.hidden).length, [wrap.slides]);
+  // The preview plays what can be seen.
+  const playable = locked ? { ...wrap, slides: wrap.slides.slice(0, FREE_SLIDES) } : wrap;
   const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
   const slideActions = {
@@ -283,6 +299,26 @@ export function Editor({ initial, server: initialServer }: Props) {
     },
   };
 
+  // Shown in place of the tools while a blurred slide is on screen.
+  const lockedNotice = (
+    <div className="rounded-2xl bg-surface p-5 text-center">
+      <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink">
+        <Lock className="h-5 w-5" />
+      </span>
+      <p className="mt-3 font-semibold">Slide verrouillée</p>
+      <button
+        type="button"
+        onClick={() => {
+          setSheet(null);
+          setExporting(true);
+        }}
+        className="btn btn-primary mt-4 w-full"
+      >
+        Débloquer le Wrap
+      </button>
+    </div>
+  );
+
   const editTitle = selected ? `Modifier · ${labelFor(selected)}` : `Slide ${slideIndex + 1}`;
   const desktopPanel: PanelId | "edit" = panel === "edit" ? "edit" : panel;
 
@@ -300,9 +336,12 @@ export function Editor({ initial, server: initialServer }: Props) {
         <TopIcon label="Annuler" disabled={!history.canUndo} onClick={history.undo}>
           <Undo2 className="h-[18px] w-[18px]" />
         </TopIcon>
-        <TopIcon label="Rétablir" disabled={!history.canRedo} onClick={history.redo}>
-          <Redo2 className="h-[18px] w-[18px]" />
-        </TopIcon>
+        {/* On a phone the wrap's name needs the room: redo stays on the keyboard and on wider screens. */}
+        <span className="hidden sm:contents">
+          <TopIcon label="Rétablir" disabled={!history.canRedo} onClick={history.redo}>
+            <Redo2 className="h-[18px] w-[18px]" />
+          </TopIcon>
+        </span>
         <span
           className="hidden h-9 w-9 place-items-center text-ink/70 sm:grid"
           title={saveState === "saving" ? "Enregistrement…" : saveState === "error" ? "Non synchronisé" : "Enregistré"}
@@ -314,7 +353,7 @@ export function Editor({ initial, server: initialServer }: Props) {
           value={wrap.title}
           maxLength={60}
           onChange={(e) => apply((w) => ({ ...w, title: e.target.value }), "title")}
-          className="mx-auto min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1.5 text-center display text-xl text-ink outline-none placeholder:text-ink/50 hover:bg-black/5 focus:bg-black/10 sm:max-w-xs"
+          className="mx-auto min-w-0 flex-1 truncate rounded-lg bg-transparent px-1.5 py-1.5 text-center display text-lg text-ink outline-none placeholder:text-ink/50 hover:bg-black/5 focus:bg-black/10 sm:max-w-xs sm:px-2 sm:text-xl"
         />
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button type="button" onClick={() => setPreview(true)} className="btn h-9 px-3 text-ink ring-1 ring-ink/25 hover:bg-black/10" aria-label="Aperçu">
@@ -322,8 +361,8 @@ export function Editor({ initial, server: initialServer }: Props) {
             <span className="hidden sm:inline">Aperçu</span>
           </button>
           <button type="button" onClick={() => setExporting(true)} className="btn btn-primary h-9 px-3 sm:px-4">
-            {opened ? <Download className="h-4 w-4" /> : <Crown className="h-4 w-4 text-sun" />}
-            Exporter
+            <span className="hidden sm:contents">{locked ? <Lock className="h-4 w-4" /> : opened ? <Download className="h-4 w-4" /> : <Crown className="h-4 w-4 text-sun" />}</span>
+            {locked ? "Débloquer" : "Exporter"}
           </button>
         </div>
       </header>
@@ -346,7 +385,7 @@ export function Editor({ initial, server: initialServer }: Props) {
               <h2 className="display text-2xl">{desktopPanel === "edit" ? editTitle : PANELS.find((p) => p.id === desktopPanel)?.label}</h2>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-              {desktopPanel === "edit" ? <Properties ref={textRef} {...panelProps} /> : <Panel id={desktopPanel} {...panelProps} />}
+              {blurred && desktopPanel !== "themes" ? lockedNotice : desktopPanel === "edit" ? <Properties ref={textRef} {...panelProps} /> : <Panel id={desktopPanel} {...panelProps} />}
             </div>
           </div>
         </aside>
@@ -363,22 +402,43 @@ export function Editor({ initial, server: initialServer }: Props) {
             onOpenEdit={() => (isDesktop() ? setPanel("edit") : setSheet("props"))}
             onOpenDesign={() => (isDesktop() ? setPanel("modeles") : setSheet("modeles"))}
             slideActions={slideActions}
+            canArrange={!locked}
           />
           <div className="relative min-h-0 flex-1" onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
             <div ref={boxRef} className="pointer-events-none absolute inset-4 flex items-center justify-center sm:inset-8">
               {canvasW > 0 && (
-                <div className="pointer-events-auto overflow-hidden rounded-sm bg-white shadow-float" style={{ width: canvasW }}>
-                  <LazySlide
-                    wrap={wrap}
-                    slide={slide}
-                    width={canvasW}
-                    editable
-                    selectedId={selectedId}
-                    onSelect={select}
-                    onChange={onChange}
-                    onEditText={onEditText}
-                    watermark={watermark}
-                  />
+                <div className="pointer-events-auto relative overflow-hidden rounded-sm bg-white shadow-float" style={{ width: canvasW }}>
+                  {blurred ? (
+                    <>
+                      {/* Blurred, and out of reach of clicks and of assistive tools. */}
+                      <div className="pointer-events-none scale-110 select-none blur-lg" aria-hidden>
+                        <LazySlide wrap={wrap} slide={slide} width={canvasW} watermark="none" />
+                      </div>
+                      <div className="absolute inset-0 grid place-items-center bg-ink/25 p-3">
+                        <div className="w-full max-w-[17rem] rounded-2xl bg-white p-4 text-center shadow-float sm:p-5">
+                          <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-brand-soft text-brand-deep">
+                            <Lock className="h-5 w-5" />
+                          </span>
+                          <p className="mt-2.5 display text-2xl leading-tight">Slide verrouillée</p>
+                          <button type="button" onClick={() => setExporting(true)} className="btn btn-primary mt-3 w-full">
+                            Débloquer le Wrap
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <LazySlide
+                      wrap={wrap}
+                      slide={slide}
+                      width={canvasW}
+                      editable
+                      selectedId={selectedId}
+                      onSelect={select}
+                      onChange={onChange}
+                      onEditText={onEditText}
+                      watermark={watermark}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -403,6 +463,8 @@ export function Editor({ initial, server: initialServer }: Props) {
                   apply((w) => insertSlide(w, s, slide.id));
                   goToSlide(s.id);
                 }}
+                lockedFrom={locked ? FREE_SLIDES : undefined}
+                onLocked={() => setExporting(true)}
               />
             </div>
             <p className="hidden shrink-0 px-4 text-xs font-medium text-muted sm:block">
@@ -437,7 +499,9 @@ export function Editor({ initial, server: initialServer }: Props) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {sheet === "props" ? (
+            {blurred && sheet !== "themes" ? (
+              lockedNotice
+            ) : sheet === "props" ? (
               <Properties ref={mobileTextRef} {...panelProps} />
             ) : (
               <Panel
@@ -455,14 +519,33 @@ export function Editor({ initial, server: initialServer }: Props) {
 
       {preview && (
         <StoryPlayer
-          wrap={wrap}
+          wrap={playable}
           watermark={watermark}
-          startAt={Math.max(0, wrap.slides.filter((s) => !s.hidden).findIndex((s) => s.id === slide.id))}
+          startAt={Math.max(0, playable.slides.filter((s) => !s.hidden).findIndex((s) => s.id === slide.id))}
           onClose={() => setPreview(false)}
+          endCard={
+            locked ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreview(false);
+                  setExporting(true);
+                }}
+                className="btn w-full bg-white py-3.5 text-base text-ink shadow-float hover:bg-white/90"
+              >
+                <Lock className="h-4 w-4 text-brand-deep" />
+                Voir la suite
+              </button>
+            ) : undefined
+          }
         />
       )}
 
-      {exporting && (
+      {exporting && locked && (
+        <OpenDialog wrapId={wrap.id} signedIn={server.signedIn} credits={server.credits} onClose={() => setExporting(false)} onOpen={openFull} onBuyCredits={(pack) => void buyCredits(pack)} />
+      )}
+
+      {exporting && !locked && (
         <ExportDialog
           wrap={wrap}
           paid={paid}

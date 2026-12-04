@@ -4,26 +4,19 @@ import { HeroStories, TemplateRow } from "@/components/Showcase";
 import { SiteFooter, SiteHeader } from "@/components/site";
 import { TypeIcon } from "@/components/TypeIcon";
 import { formatPrice } from "@/lib/format";
-import { CREDIT_COSTS, CREDIT_PACKS, creditLabel } from "@/lib/pricing";
+import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, packUses } from "@/lib/pricing";
 import { CATALOGUE } from "@/lib/wrap/catalogue";
 
 const COSTS = [
-  { label: "Votre premier Wrap", note: "", value: "Offert" },
-  { label: "Chaque nouveau Wrap", note: "", value: creditLabel(CREDIT_COSTS.wrap) },
+  { label: "Un Wrap", note: "toutes ses slides, à modifier librement", value: creditLabel(CREDIT_COSTS.wrap) },
   { label: "Export en images HD", note: "par Wrap, sans filigrane", value: creditLabel(CREDIT_COSTS.images) },
   { label: "Export en vidéo", note: "par Wrap, avec musique", value: creditLabel(CREDIT_COSTS.video) },
 ];
 
 /** What a pack is enough for. */
-function packUses(credits: number) {
-  const images = Math.floor(credits / CREDIT_COSTS.images);
-  const videos = Math.floor(credits / CREDIT_COSTS.video);
-  const both = Math.floor(credits / (CREDIT_COSTS.images + CREDIT_COSTS.video));
-  return [
-    `${images} export${images > 1 ? "s" : ""} en images, ou ${videos} en vidéo`,
-    both > 0 ? `Ou les images et la vidéo ${both > 1 ? `de ${both} Wraps` : "d'un Wrap"}` : `Ou ${credits} nouveaux Wraps à créer`,
-    "Lien de partage et page cadeau avec le premier export",
-  ];
+function packLines(credits: number) {
+  const uses = packUses(credits);
+  return [uses.images, uses.other, "Lien de partage et page cadeau avec le premier export"];
 }
 
 const STEPS = [
@@ -48,7 +41,7 @@ export default function Home() {
             racontée en stories.
           </h1>
           <p className="mx-auto mt-5 max-w-md text-[15px] font-medium text-ink/80">
-            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre entreprise ou de votre communauté, fait avec vos vrais chiffres.
+            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre saison de basket, de votre année de code ou de votre entreprise, fait avec vos vrais chiffres.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link href="/creer" className="btn btn-primary px-5 py-3.5">
@@ -73,7 +66,7 @@ export default function Home() {
             </span>
             <span className="flex items-center gap-1.5">
               <BadgeCheck className="h-4 w-4" />
-              Premier Wrap offert
+              Sans inscription
             </span>
           </div>
         </section>
@@ -98,7 +91,7 @@ export default function Home() {
               <br />
               votre Wrap
             </h2>
-            <p className="mx-auto mt-4 max-w-md text-muted">À partir d&apos;une discussion WhatsApp ou d&apos;un simple formulaire. Chaque type a son propre style.</p>
+            <p className="mx-auto mt-4 max-w-md text-muted">À partir d&apos;une discussion WhatsApp, d&apos;un quiz, d&apos;un compte GitHub ou d&apos;un simple formulaire. Chaque type a son propre style.</p>
             <div className="panel mt-10 grid gap-3 p-3 text-left sm:grid-cols-2 lg:grid-cols-3">
               {CATALOGUE.map((entry) => (
                 <Link key={entry.type} href={entry.href} className="group rounded-2xl bg-white p-6 transition-shadow hover:shadow-float">
@@ -128,7 +121,7 @@ export default function Home() {
                 <br />
                 en quatre étapes
               </h2>
-              <p className="mt-4 max-w-sm text-muted">Pas d&apos;application à installer, pas de compte pour commencer. Votre Wrap est prêt en deux minutes.</p>
+              <p className="mt-4 max-w-sm text-muted">Pas d&apos;application à installer, pas de compte à créer. Votre Wrap est prêt en deux minutes.</p>
               <Link href="/creer" className="btn btn-primary mt-6">
                 Commencer
                 <ArrowUpRight className="h-4 w-4" />
@@ -198,15 +191,15 @@ export default function Home() {
           {/* Pricing */}
           <section id="prix" className="scroll-mt-24">
             <div className="text-center">
-              <h2 className="display text-5xl sm:text-7xl">
+              <h2 className="display text-[2.5rem] min-[375px]:text-5xl sm:text-7xl">
                 Des crédits,
                 <br />
                 pas d&apos;abonnement
               </h2>
-              <p className="mx-auto mt-4 max-w-md text-muted">Votre premier Wrap est offert. Ensuite, vous payez en crédits : pour créer un nouveau Wrap et pour l&apos;exporter.</p>
+              <p className="mx-auto mt-4 max-w-md text-muted">Vos crédits servent à créer des Wraps et à les exporter. Ils restent sur votre compte, sans date limite.</p>
             </div>
             <div className="panel mx-auto mt-10 grid max-w-4xl gap-3 p-3 md:grid-cols-3">
-              <div className="flex flex-col rounded-2xl bg-ink p-7 text-white">
+              <div className="flex min-w-0 flex-col rounded-2xl bg-ink p-6 text-white sm:p-7">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
                   <Coins className="h-4 w-4 text-brand" />
                   Ce que ça coûte
@@ -225,16 +218,16 @@ export default function Home() {
                 <p className="mt-5 text-sm text-white/60 md:mt-auto md:pt-5">Un export payé se télécharge autant de fois que vous voulez.</p>
               </div>
               {CREDIT_PACKS.map((pack, index) => (
-                <div key={pack.key} className="flex flex-col rounded-2xl bg-white p-7">
+                <div key={pack.key} className="flex min-w-0 flex-col rounded-2xl bg-white p-6 sm:p-7">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold">{pack.credits} crédits</h3>
                     <span className={`pill ${index === 0 ? "bg-mint" : "bg-sun"}`}>{index === 0 ? "Pour essayer" : "Le plus avantageux"}</span>
                   </div>
                   <p className="mt-5">
-                    <span className="display whitespace-nowrap text-5xl">{formatPrice(pack.amount)}</span>
+                    <span className="display whitespace-nowrap text-4xl min-[375px]:text-5xl">{formatPrice(pack.amount)}</span>
                   </p>
                   <ul className="mt-5 grid gap-3 text-sm">
-                    {packUses(pack.credits).map((use) => (
+                    {packLines(pack.credits).map((use) => (
                       <li key={use} className="flex gap-2.5">
                         <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
                         {use}
@@ -249,7 +242,7 @@ export default function Home() {
               ))}
             </div>
             <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-surface p-4 text-center text-sm text-muted">
-              <span className="font-semibold text-ink">Toujours gratuit :</span> l&apos;éditeur, tous les thèmes et l&apos;aperçu en story. Il faut seulement votre e-mail pour commencer. Paiement par Mobile Money ou carte, crédits sans date limite.
+              <span className="font-semibold text-ink">Toujours gratuit :</span> l&apos;éditeur, tous les thèmes et l&apos;aperçu en story. Paiement par Mobile Money ou carte, sans abonnement.
             </p>
           </section>
         </div>

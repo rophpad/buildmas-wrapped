@@ -13,15 +13,22 @@ type SessionData = {
   draftIds: string[];
   /** Buyer who started a payment in this browser, signed in once it is confirmed. */
   checkoutUserId: string;
-  /** Where that buyer was before paying (a create page), to send them back there. */
+  /** Where that buyer was before paying (a create page, an editor), to send them back there. */
   checkoutReturn: string;
+  /** When the cookie was last renewed (ms). */
+  renewedAt: number;
 };
 
 function sessionPassword() {
   return process.env.SESSION_SECRET || (IS_DEV ? DEV_SESSION_SECRET : requireEnv("SESSION_SECRET"));
 }
 
-const SIXTY_DAYS_S = 60 * 24 * 60 * 60;
+/**
+ * A session ends when the person signs out, not after a while: the cookie
+ * lasts as long as browsers allow (400 days) and is renewed on every visit.
+ */
+const SESSION_TTL_S = 400 * 24 * 60 * 60;
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export async function getSession() {
   const cookieStore = await cookies();
@@ -29,7 +36,7 @@ export async function getSession() {
   return getIronSession<SessionData>(cookieStore, {
     cookieName: "wrap_session",
     password: sessionPassword(),
-    ttl: SIXTY_DAYS_S,
+    ttl: SESSION_TTL_S,
     cookieOptions: { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" },
   });
 }
@@ -37,7 +44,19 @@ export async function getSession() {
 export async function signIn(userId: string) {
   const session = await getSession();
   session.userId = userId;
+  session.renewedAt = Date.now();
   delete session.checkoutUserId;
+  await session.save();
+}
+
+/**
+ * Pushes the end of a signed-in session back to its full length, at most once
+ * a day. Only where cookies can be written: route handlers and server actions.
+ */
+export async function renewSession() {
+  const session = await getSession();
+  if (!session.userId || Date.now() - (session.renewedAt ?? 0) < RENEW_AFTER_MS) return;
+  session.renewedAt = Date.now();
   await session.save();
 }
 

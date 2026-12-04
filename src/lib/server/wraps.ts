@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { wraps } from "@/db/schema";
 import type { Gift, Wrap } from "@/lib/wrap/types";
 import { appUrl, MAX_DOCUMENT_BYTES } from "./config";
-import { accountState } from "./credits";
+import { accountState, hasOpened, unlockedFormats } from "./credits";
 import { db } from "./db";
 import { currentUser, getSession, rememberDraft } from "./session";
 import { UUID } from "./validation";
@@ -28,16 +28,26 @@ export function shareUrl(row: Pick<WrapRow, "shareId" | "shareEnabled">) {
 }
 
 /**
- * What the editor needs to know. `unlocked` lists the formats of this wrap
- * paid for with credits; `credits` is what the signed-in account has left.
- * `paid` means the account still has a subscription sold before credits:
- * everything is open without spending any.
+ * What the editor needs to know. `full` says the account has spent a credit on
+ * this wrap (every slide visible); `unlocked` lists the export formats paid
+ * for with credits; `credits` is what the signed-in account has left. `paid`
+ * means the account still has a subscription sold before credits: everything
+ * is open without spending any.
+ *
+ * `id`: the wrap asked about. Its slides are normally only on the device: a
+ * wrap has a row here once it has a share link.
  */
-export async function stateFor(row: WrapRow | null) {
-  const { signedIn, credits, subscribed, subscribedUntil } = accountState(await currentUser());
-  if (!row) return { exists: false, paid: subscribed, subscribedUntil, signedIn, credits, unlocked: [], canEdit: true, shareUrl: null };
+export async function stateFor(row: WrapRow | null, id?: string) {
+  const user = await currentUser();
+  const { signedIn, credits, subscribed, subscribedUntil } = accountState(user);
+  const wrapId = row?.id ?? id;
+  const full = wrapId ? await hasOpened(user, wrapId) : subscribed;
+  const bought = wrapId ? await unlockedFormats(user, wrapId) : [];
+  if (!row) return { exists: false, paid: subscribed, subscribedUntil, signedIn, credits, full, unlocked: bought, canEdit: true, shareUrl: null };
   const canEdit = await canEditWrap(row);
-  return { exists: true, paid: canEdit && subscribed, subscribedUntil, signedIn, credits, unlocked: canEdit ? row.unlocked : [], canEdit, shareUrl: canEdit ? shareUrl(row) : null };
+  // Formats opened before they were recorded per account are on the row itself.
+  const unlocked = canEdit ? [...new Set([...row.unlocked, ...bought])] : [];
+  return { exists: true, paid: canEdit && subscribed, subscribedUntil, signedIn, credits, full: canEdit && full, unlocked, canEdit, shareUrl: canEdit ? shareUrl(row) : null };
 }
 
 /** Checks a document sent by the browser before it is stored. */

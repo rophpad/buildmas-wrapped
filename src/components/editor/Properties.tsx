@@ -1,7 +1,8 @@
 "use client";
 
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, CaseUpper, Copy, Eye, EyeOff, Plus, RotateCcw, Shuffle, Trash2 } from "lucide-react";
-import { forwardRef } from "react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, CaseUpper, Copy, Eye, EyeOff, ImagePlus, LoaderCircle, Plus, RotateCcw, Shuffle, Trash2 } from "lucide-react";
+import { forwardRef, useRef, useState } from "react";
+import { uploadPhoto } from "@/lib/photos";
 import { cycleSentence, duplicateElement, moveLayer, removeElement, updateElement, updateSlide } from "@/lib/wrap/ops";
 import { COLOR_TOKENS, FONTS, getTheme, resolveColor } from "@/lib/wrap/themes";
 import type { Element, FontValue, Slide, TextElement, Wrap } from "@/lib/wrap/types";
@@ -241,6 +242,9 @@ function SlideProperties({ wrap, slide, apply }: { wrap: Wrap; slide: Slide; app
           slide={slide}
         />
       </Section>
+      <Section title="Photo de fond">
+        <BackgroundPhoto wrap={wrap} slide={slide} apply={apply} />
+      </Section>
       <Section title={`Durée en vidéo · ${(slide.durationMs / 1000).toFixed(1)} s`}>
         <input
           type="range"
@@ -258,6 +262,55 @@ function SlideProperties({ wrap, slide, apply }: { wrap: Wrap; slide: Slide; app
           {slide.hidden ? "Masquée (pas exportée)" : "Visible"}
         </Toggle>
       </Section>
+    </div>
+  );
+}
+
+/** The photo behind a slide: the stock one can be swapped for the user's own, or removed. */
+function BackgroundPhoto({ wrap, slide, apply }: { wrap: Wrap; slide: Slide; apply: Props["apply"] }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const url = slide.background.imageUrl;
+  const set = (imageUrl: string | undefined) => apply((w) => updateSlide(w, slide.id, (s) => ({ ...s, background: { ...s.background, imageUrl } })));
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small preview of the slide's own photo */}
+        {url && <img src={url} alt="" className="h-14 w-10 rounded-lg object-cover ring-1 ring-black/10" />}
+        <SmallButton onClick={() => input.current?.click()}>
+          {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+          {busy ? "Envoi…" : url ? "Changer" : "Ajouter une photo"}
+        </SmallButton>
+        {url && (
+          <SmallButton onClick={() => set(undefined)}>
+            <Trash2 className="h-4 w-4" />
+            Retirer
+          </SmallButton>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-muted">{url ? "Le texte de la slide passe en blanc sur la photo." : "La photo remplit toute la slide, derrière le texte."}</p>
+      {failed && <p className="mt-2 text-xs text-red-700">Cette photo n&apos;a pas pu être ajoutée.</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file || busy) return;
+          setBusy(true);
+          setFailed(false);
+          try {
+            set(await uploadPhoto(file, wrap.id));
+          } catch {
+            setFailed(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -12,6 +12,7 @@ type EventName =
   | "paywall_shown"
   | "checkout_started"
   | "payment_succeeded"
+  | "wrap_opened"
   | "export_unlocked"
   | "export_done"
   | "share_link_created"

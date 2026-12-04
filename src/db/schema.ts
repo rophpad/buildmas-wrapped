@@ -7,7 +7,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   /** Credits left to spend on new wraps and exports. */
   credits: integer("credits").notNull().default(0),
-  /** The account's first wrap is free: set once it has been created. */
+  /** No longer read: an account's first wrap used to be free. Creating is now free for all, and a credit opens a wrap in full. */
   freeWrapUsed: boolean("free_wrap_used").notNull().default(false),
   /** End of a subscription sold before credits: nothing costs credits until then. */
   subscribedUntil: timestamp("subscribed_until", { withTimezone: true }),

@@ -23,7 +23,7 @@ export function LoginForm({ next }: { next?: string }) {
     );
   }
   return (
-    <form action={action} className="card mt-6 grid gap-4 p-5">
+    <form action={action} className="card mt-6 flex flex-col gap-4 p-5">
       {next && <input type="hidden" name="suite" value={next} />}
       <label>
         <span className="text-sm font-medium">Votre e-mail</span>
@@ -32,7 +32,7 @@ export function LoginForm({ next }: { next?: string }) {
       {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn btn-primary py-3">
         {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-        {pending ? "Envoi…" : "Recevoir mon lien de connexion"}
+        {pending ? "Envoi…" : "Recevoir mon lien"}
       </button>
     </form>
   );

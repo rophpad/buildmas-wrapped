@@ -11,15 +11,18 @@ export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
 }
 
 /** The wordmark: WRAPCRAFT. */
-export function Wordmark({ size = "text-[1.3rem]" }: { size?: string }) {
+export function Wordmark({ size = "text-[1.1rem] sm:text-[1.3rem]" }: { size?: string }) {
   return <span className={`display uppercase leading-none tracking-[-0.01em] ${size}`}>WrapCraft</span>;
 }
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2.5 ${className}`} aria-label="WrapCraft, accueil">
+    <Link href="/" className={`inline-flex shrink-0 items-center gap-2 sm:gap-2.5 ${className}`} aria-label="WrapCraft, accueil">
       <LogoMark />
-      <Wordmark />
+      {/* On the narrowest phones the mark alone leaves room for the buttons. */}
+      <span className="max-[349px]:hidden">
+        <Wordmark />
+      </span>
     </Link>
   );
 }

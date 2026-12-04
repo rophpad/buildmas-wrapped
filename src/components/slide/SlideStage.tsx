@@ -56,9 +56,18 @@ export default function SlideStage({
 }: Props) {
   const fontsVersion = useFontsVersion();
   const theme = getTheme(wrap.themeId);
+  // Over a photo, the slide's own text is white (and what was drawn in the background colour, dark),
+  // whatever the theme: the photo is darkened to match, see Background.
+  const onPhoto = Boolean(slide.background.imageUrl);
   const ctx: Ctx = useMemo(
-    () => ({ theme, swatch: slide.swatch, color: (v) => resolveColor(v, theme, slide.swatch), editable, fonts: fontsVersion }),
-    [theme, slide.swatch, editable, fontsVersion],
+    () => ({
+      theme,
+      swatch: slide.swatch,
+      color: (v) => (onPhoto && v === "$ink" ? "#FFFFFF" : onPhoto && v === "$bg" ? "#111111" : resolveColor(v, theme, slide.swatch)),
+      editable,
+      fonts: fontsVersion,
+    }),
+    [theme, slide.swatch, onPhoto, editable, fontsVersion],
   );
   const scale = width / CANVAS_W;
   const height = Math.round(width * (CANVAS_H / CANVAS_W));
@@ -807,7 +816,7 @@ function Background({ slide, ctx }: { slide: Slide; ctx: Ctx }) {
     <Group>
       <Rect name="bg" width={CANVAS_W} height={CANVAS_H} fill={bg} />
       {image && <KImage name="bg" image={image} width={CANVAS_W} height={CANVAS_H} crop={crop} />}
-      {image && <Rect name="bg" width={CANVAS_W} height={CANVAS_H} fill="#000000" opacity={0.28} />}
+      {image && <Rect name="bg" width={CANVAS_W} height={CANVAS_H} fill="#000000" opacity={0.42} />}
       <Group listening={false}>
         <Pattern kind={image ? "none" : pattern} ink={ctx.color("$ink")} soft={ctx.color("$card")} accent={ctx.color("$accent")} palette={ctx.theme.palette} seed={slide.id} />
       </Group>
