@@ -42,6 +42,30 @@ export type PersonStats = {
   laughs: number;
   topEmojis: Counted[];
   topWords: Counted[];
+  /*
+   * Habits, used to give every member of a group a profile. Optional: wraps
+   * created before these existed do not have them.
+   */
+  /** Messages with something written (a text, or a caption). */
+  texts?: number;
+  emojis?: number;
+  /** Messages with a question mark, an exclamation mark, a link, or written in capitals. */
+  questions?: number;
+  exclaims?: number;
+  links?: number;
+  shouts?: number;
+  /** Messages sent between 05:00 and 08:00, and on Saturdays and Sundays. */
+  early?: number;
+  weekend?: number;
+  /** Words in the longest message. */
+  longest?: number;
+  /** Most messages sent in a row before anyone else wrote. */
+  burst?: number;
+  /** Days this person wrote the last message of. */
+  lastOfDay?: number;
+  /** Times this person wrote after everyone had been silent for six hours. */
+  restarts?: number;
+  activeDays?: number;
 };
 
 export type ChatStats = {
@@ -78,6 +102,7 @@ export type ChatStats = {
 
 const DAY_MS = 86_400_000;
 const REPLY_CAP_MS = 12 * 60 * 60 * 1000;
+const SILENCE_MS = 6 * 60 * 60 * 1000;
 
 export function dayKey(t: number) {
   return new Date(t).toISOString().slice(0, 10);
@@ -156,6 +181,18 @@ type Acc = {
   emojis: Map<string, number>;
   words_: Map<string, number>;
   days: Set<string>;
+  texts: number;
+  emojiCount: number;
+  questions: number;
+  exclaims: number;
+  links: number;
+  shouts: number;
+  early: number;
+  weekend: number;
+  longest: number;
+  burst: number;
+  lastOfDay: number;
+  restarts: number;
 };
 
 function emptyAcc(): Acc {
@@ -178,6 +215,18 @@ function emptyAcc(): Acc {
     emojis: new Map(),
     words_: new Map(),
     days: new Set(),
+    texts: 0,
+    emojiCount: 0,
+    questions: 0,
+    exclaims: 0,
+    links: 0,
+    shouts: 0,
+    early: 0,
+    weekend: 0,
+    longest: 0,
+    burst: 0,
+    lastOfDay: 0,
+    restarts: 0,
   };
 }
 
@@ -202,6 +251,7 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
 
   let prevId: string | null = null;
   let prevT = 0;
+  let run = 0;
   let currentDay = "";
   let morningTaken = false;
   let firstTaken = false;
@@ -222,10 +272,15 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
     bump(perMonth, day.slice(0, 7));
     bump(perDay, day);
     perHour[hour]++;
-    perWeekday[(date.getUTCDay() + 6) % 7]++;
+    const weekday = (date.getUTCDay() + 6) % 7;
+    perWeekday[weekday]++;
+    if (weekday >= 5) a.weekend++;
+    if (hour >= 5 && hour < 8) a.early++;
 
     // First message of the day (from 05:00) and first good morning (05:00–12:00).
     if (day !== currentDay) {
+      // The day before ends with whoever wrote last.
+      if (prevId) acc.get(prevId)!.lastOfDay++;
       currentDay = day;
       morningTaken = false;
       firstTaken = false;
@@ -250,6 +305,9 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
         allGaps.push(gap);
       }
     }
+    if (prevId && msg.t - prevT >= SILENCE_MS) a.restarts++;
+    run = prevId === id ? run + 1 : 1;
+    if (run > a.burst) a.burst = run;
     prevId = id;
     prevT = msg.t;
 
@@ -274,24 +332,28 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
       case "deleted":
         a.deleted++;
         break;
-      case "text":
-        analyseText(msg.text, a, allEmojis, allWords);
-        totalWords += countWords(msg.text);
-        if (!firstILoveYou) {
-          const n = normalize(msg.text);
-          if (ILY_NORMALIZED.some((phrase) => countOccurrences(n, phrase) > 0)) {
-            firstILoveYou = { t: msg.t, id };
-          }
+    }
+
+    // What the person wrote: a message, or the caption of a photo.
+    if (msg.text) {
+      analyseText(msg.text, a, allEmojis, allWords);
+      totalWords += countWords(msg.text);
+      if (!firstILoveYou) {
+        const n = normalize(msg.text);
+        if (ILY_NORMALIZED.some((phrase) => countOccurrences(n, phrase) > 0)) {
+          firstILoveYou = { t: msg.t, id };
         }
-        break;
+      }
     }
   }
+
+  if (prevId) acc.get(prevId)!.lastOfDay++;
 
   // Streak: consecutive days where every person wrote at least once
   // (for groups of 3+, days where the group was active).
   const streakPeople = personIds.length <= 2 ? personIds : [];
   let best = { days: 0, from: null as string | null, to: null as string | null };
-  let run = 0;
+  let streak = 0;
   let runStart: string | null = null;
   for (let t = from; t < to; t += DAY_MS) {
     const day = dayKey(t);
@@ -299,11 +361,11 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
       ? streakPeople.every((id) => acc.get(id)!.days.has(day))
       : perDay.has(day);
     if (ok) {
-      if (run === 0) runStart = day;
-      run++;
-      if (run > best.days) best = { days: run, from: runStart, to: day };
+      if (streak === 0) runStart = day;
+      streak++;
+      if (streak > best.days) best = { days: streak, from: runStart, to: day };
     } else {
-      run = 0;
+      streak = 0;
     }
   }
 
@@ -344,6 +406,19 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
       laughs: a.laughs,
       topEmojis: top(a.emojis, 5),
       topWords: top(a.words_, 5),
+      texts: a.texts,
+      emojis: a.emojiCount,
+      questions: a.questions,
+      exclaims: a.exclaims,
+      links: a.links,
+      shouts: a.shouts,
+      early: a.early,
+      weekend: a.weekend,
+      longest: a.longest,
+      burst: a.burst,
+      lastOfDay: a.lastOfDay,
+      restarts: a.restarts,
+      activeDays: a.days.size,
     };
   });
 
@@ -396,12 +471,24 @@ function analyseText(text: string, a: Acc, allEmojis: Map<string, number>, allWo
   for (const match of text.matchAll(EMOJI_RE)) {
     const emoji = match[0].replace(/️/g, "");
     if (NOT_EMOJI.has(emoji)) continue;
+    a.emojiCount++;
     bump(a.emojis, emoji);
     bump(allEmojis, emoji);
     if (LOVE_EMOJIS.some((love) => emoji.startsWith(love))) a.love++;
   }
   const n = normalize(text);
-  const lower = text.toLowerCase().replace(URL_RE, " ");
+  const plain = text.replace(URL_RE, " ");
+  const lower = plain.toLowerCase();
+
+  a.texts++;
+  if (plain.includes("?")) a.questions++;
+  if (plain.includes("!")) a.exclaims++;
+  if (plain !== text) a.links++;
+  // Written in capitals: at least two words, no lowercase letter.
+  const letters = plain.match(/\p{L}/gu)?.length ?? 0;
+  if (letters >= 8 && /\p{L}\s+\p{L}/u.test(plain) && plain === plain.toUpperCase()) a.shouts++;
+  const length = countWords(plain);
+  if (length > a.longest) a.longest = length;
 
   for (const word of lower.match(WORD_RE) ?? []) {
     a.words++;

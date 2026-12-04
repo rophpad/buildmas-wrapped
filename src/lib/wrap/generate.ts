@@ -2,6 +2,7 @@ import { renderSentence, SENTENCES } from "@/content/sentences";
 import { dayName, formatDuration, formatNumber, hourLabel, MONTH_INITIALS, monthName } from "@/lib/format";
 import type { ChatStats, Counted, PersonStats } from "@/lib/stats/compute";
 import { big, body, card, chart, headline, hero, INNER, kicker, label, M, portrait, shape, slide, sticker, tag } from "./blocks";
+import { assignProfiles } from "./profiles";
 import { THEME_FOR_TYPE } from "./themes";
 import type { ColorValue, Element, Fact, Person, Slide, TextElement, Wrap, WrapType } from "./types";
 
@@ -687,41 +688,37 @@ export const SLIDES: Record<string, SlideDef> = {
 
 type Award = { emoji: string; title: string; who: string; stat: string };
 
+/** One profile per member of the group ("Le hibou", "Le fantôme"…). */
 export function computeAwards(ctx: GenContext): Award[] {
-  const people = ctx.stats.people.filter((p) => p.messages > 0);
-  if (people.length < 2) return [];
-  const awards: Award[] = [];
-  const best = (pick: (p: PersonStats) => number, emoji: string, title: string, unit: (n: number) => string) => {
-    const [top] = byDesc(people, pick);
-    if (top && pick(top) > 0) awards.push({ emoji, title, who: nameOf(ctx, top.id), stat: unit(pick(top)) });
-  };
-  best((p) => p.messages, "🗣️", "Le/La bavard(e)", (n) => `${formatNumber(n)} messages`);
-  best((p) => p.voice, "🎙️", "Roi/Reine des vocaux", (n) => `${formatNumber(n)} vocaux`);
-  best((p) => p.photos + p.videos + p.media, "📸", "Le/La photographe", (n) => `${formatNumber(n)} photos & médias`);
-  best((p) => p.laughs, "😂", "Le/La comique", (n) => `${formatNumber(n)} rires`);
-  const present = people.filter((p) => !ctx.stats.group.goneIds.includes(p.id));
-  const ghost = [...present].sort((a, b) => a.messages - b.messages)[0];
-  if (ghost) awards.push({ emoji: "👻", title: "Le fantôme", who: nameOf(ctx, ghost.id), stat: `${formatNumber(ghost.messages)} messages` });
-  best((p) => p.nightMessages, "🦉", "Le hibou", (n) => `${formatNumber(n)} messages après minuit`);
-  const fast = people.filter((p) => p.medianReplyMs !== null && p.replies >= 5).sort((a, b) => a.medianReplyMs! - b.medianReplyMs!)[0];
-  if (fast) awards.push({ emoji: "⚡", title: "L'éclair", who: nameOf(ctx, fast.id), stat: `répond en ${formatDuration(fast.medianReplyMs)}` });
-  best((p) => p.firstOfDay, "🧨", "Le réveil du groupe", (n) => `${formatNumber(n)} premiers messages du jour`);
-  best((p) => p.deleted, "🗑️", "L'effaceur", (n) => `${formatNumber(n)} messages supprimés`);
-  return awards;
+  return assignProfiles(ctx.stats.people, ctx.stats.group.goneIds).map((profile) => ({ emoji: profile.emoji, title: profile.title, who: nameOf(ctx, profile.id), stat: profile.stat }));
 }
 
-function awardSlide(awards: Award[], index: number): Element[] {
+/** Profiles on one slide: three in a small group, up to five so a large one stays short. */
+function awardsPerSlide(total: number) {
+  return total <= 9 ? 3 : total <= 20 ? 4 : 5;
+}
+
+const AWARDS_TOP = 570;
+const AWARDS_HEIGHT = 1150;
+
+function awardSlide(awards: Award[], index: number, perSlide = 3): Element[] {
   const elements: Element[] = [kicker(`Wrap Awards · ${index + 1}`), headline("Et le prix revient à…", 300, 110, 220)];
+  const gap = perSlide === 3 ? 40 : 28;
+  const h = Math.floor((AWARDS_HEIGHT - gap * (perSlide - 1)) / perSlide);
+  // Everything on a card follows its height.
+  const k = h / 340;
+  const left = M + Math.round(60 + 150 * k);
+  const width = INNER - (left - M) - 50;
   awards.forEach((award, i) => {
-    const y = 570 + i * 380;
-    const accent = i === 1;
+    const y = AWARDS_TOP + i * (h + gap);
+    const accent = i % 2 === 1;
     const ink = accent ? "$accentInk" : "$cardInk";
     elements.push(
-      card(M, y, INNER, 340, accent ? "$accent" : "$card", accent ? "out" : "in"),
-      label(award.emoji, M + 30, y + 96, 190, 130, ink),
-      { ...label(award.title.toUpperCase(), M + 230, y + 48, INNER - 280, 34, ink, "left"), weight: "bold", letterSpacing: 2, oneLine: true },
-      { ...big(award.who, y + 104, 92, ink, M + 230, INNER - 280), align: "left" },
-      { ...label(award.stat, M + 230, y + 232, INNER - 280, 40, ink, "left"), oneLine: true },
+      card(M, y, INNER, h, accent ? "$accent" : "$card", accent ? "out" : "in"),
+      label(award.emoji, M + 30, y + h / 2 - 66 * k, left - M - 40, Math.round(110 * k), ink),
+      { ...label(award.title.toUpperCase(), left, y + 50 * k, width, Math.round(30 * Math.max(k, 0.8)), ink, "left"), weight: "bold", letterSpacing: 2, oneLine: true },
+      { ...big(award.who, y + 108 * k, Math.round(80 * k), ink, left, width), align: "left" },
+      { ...label(award.stat, left, y + 228 * k, width, Math.round(36 * Math.max(k, 0.8)), ink, "left"), oneLine: true },
     );
   });
   return elements;
@@ -840,8 +837,13 @@ export function generateWrap(input: {
   for (const base of ORDER[input.type]) {
     if (base === "AWARDS") {
       const awards = computeAwards(ctx);
-      for (let i = 0; i < awards.length; i += 3) {
-        slides.push(slide("awards/cards", slides.length, awardSlide(awards.slice(i, i + 3), i / 3), 5000));
+      const per = awardsPerSlide(awards.length);
+      // Spread evenly: 26 profiles make 5, 5, 4, 4, 4, 4 rather than five full slides and a lonely card.
+      const count = Math.ceil(awards.length / per);
+      for (let i = 0, start = 0; i < count; i++) {
+        const size = Math.ceil((awards.length - start) / (count - i));
+        slides.push(slide("awards/cards", slides.length, awardSlide(awards.slice(start, start + size), i, per), 3500 + 500 * size));
+        start += size;
       }
       continue;
     }

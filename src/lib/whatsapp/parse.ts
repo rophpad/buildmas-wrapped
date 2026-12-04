@@ -28,7 +28,7 @@ export type ParsedMessage = {
   /** Index into ParsedChat.senders. */
   s: number;
   kind: MessageKind;
-  /** Message text, only for kind "text" (needed for words, emojis, love counter). */
+  /** What the person wrote (needed for words, emojis, love counter): the message, or the caption of a photo or a file. */
   text: string;
 };
 
@@ -120,7 +120,14 @@ const MEDIA_MARKERS: { kind: MessageKind; re: RegExp }[] = [
   { kind: "contact", re: /\.vcf( \(fichier joint\)| \(file attached\))?$/i },
   { kind: "location", re: /^(localisation|position|location|live location)\s*:?\s*(https?:\/\/\S+)?$/i },
   { kind: "location", re: /^(localisation en direct partagée|live location shared)/i },
+  // A file left out of the export, named before the marker: "Budget 2026.xlsx document omis".
+  { kind: "document", re: /\s(document|fichier) (absent|omis|omitted)$/i },
 ];
+
+// Any other left-out item WhatsApp may name: "note vidéo omise", "message à vue unique omis"…
+const LEFT_OUT = /^(\S+\s+){1,4}(omise?s?|omitted)$/i;
+// …but not a person writing "j'ai omis", "it was omitted".
+const TYPED_OMIT = /(^|[\s'’])(ai|as|a|avons|avez|ont|avais|avait|été|être|have|has|had|was|were|is|are|been|be)\s+(omise?s?|omitted)$/i;
 
 const ATTACHED = /^<(?:pièce jointe|attached)\s*:\s*([^>]+)>$/i;
 const ANDROID_ATTACHED = /^(\S+\.(jpe?g|png|webp|heic|mp4|mov|3gp|opus|ogg|m4a|mp3|aac|webp|pdf|docx?|xlsx?|vcf))\s+\((fichier joint|file attached)\)/i;
@@ -137,6 +144,29 @@ function attachedKind(name: string): MessageKind {
   return "document";
 }
 
+/** A line WhatsApp wrote in place of a photo or a file, not something the person typed. */
+function isPlaceholder(line: string) {
+  if (ATTACHED.test(line) || ANDROID_ATTACHED.test(line)) return true;
+  return /(omise?s?|omitted|absente?)\s*>?$/i.test(line) && classify(line) !== "text";
+}
+
+/**
+ * Splits a message into its kind and what the person wrote. A photo sent with
+ * a caption is exported as the marker on one line and the caption on the next:
+ * the marker must never be read as words.
+ */
+export function readBody(body: string): { kind: MessageKind; text: string } {
+  const lines = body.trim().split("\n").map((line) => line.trim());
+  if (lines.length > 1) {
+    const first = lines[0];
+    const last = lines[lines.length - 1];
+    if (isPlaceholder(first)) return { kind: classify(first), text: lines.slice(1).join("\n").trim() };
+    if (isPlaceholder(last)) return { kind: classify(last), text: lines.slice(0, -1).join("\n").trim() };
+  }
+  const kind = classify(body);
+  return { kind, text: kind === "text" ? body : "" };
+}
+
 /** Classifies a message body: media markers, deletions, locations, or plain text. */
 export function classify(body: string): MessageKind {
   const text = body.trim();
@@ -146,6 +176,7 @@ export function classify(body: string): MessageKind {
   for (const marker of MEDIA_MARKERS) {
     if (marker.re.test(text)) return marker.kind;
   }
+  if (LEFT_OUT.test(text) && !TYPED_OMIT.test(text)) return "media";
   return "text";
 }
 
@@ -257,8 +288,7 @@ export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
   const flush = () => {
     if (!current) return;
     const body = current.body.replace(EDITED, "");
-    const kind = classify(body);
-    messages.push({ t: current.t, s: current.s, kind, text: kind === "text" ? body : "" });
+    messages.push({ t: current.t, s: current.s, ...readBody(body) });
     current = null;
   };
 

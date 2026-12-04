@@ -121,9 +121,9 @@ export const SENTENCES: Record<string, string[]> = {
     "{joined} nouveaux, {left} départs. La vie du groupe.",
   ],
   awards_intro: [
-    "Les Wrap Awards du groupe. Applaudissez.",
-    "Et les gagnants sont…",
-    "Place aux récompenses. Aucun jury, juste des chiffres.",
+    "Les Wrap Awards du groupe. Un prix chacun, applaudissez.",
+    "À chacun son prix. Personne n'y échappe.",
+    "Place aux récompenses : un prix par personne. Aucun jury, juste des chiffres.",
   ],
   closing_couple: [
     "Merci pour cette année. À 2027, ensemble ✨",

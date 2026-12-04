@@ -115,7 +115,54 @@ describe("parseChat", () => {
   });
 });
 
+describe("media left out of the export", () => {
+  const CAPTIONS = `[12/03/2026 21:47:05] Awa: \u200eimage omise
+Regardez la plage
+[12/03/2026 21:48:10] Koffi: \u200evidéo omise
+[12/03/2026 21:49:00] Koffi: \u200enote vidéo omise
+[12/03/2026 21:50:00] Awa: Budget 2026.xlsx \u200edocument omis
+[12/03/2026 21:51:00] Awa: Désolé, j'ai omis
+[12/03/2026 21:52:00] Koffi: La plage est belle`;
+
+  it("keeps the caption and drops the marker", () => {
+    const chat = parseChat(CAPTIONS);
+    expect(chat.messages.map((m) => m.kind)).toEqual(["photo", "video", "media", "document", "text", "text"]);
+    expect(chat.messages[0].text).toBe("Regardez la plage");
+    expect(chat.messages[1].text).toBe("");
+    expect(chat.messages[4].text).toBe("Désolé, j'ai omis");
+  });
+
+  it("reads an Android caption under <Médias omis>", () => {
+    const chat = parseChat("12/01/2026 07:12 - Marie: <Médias omis>\nNotre plage\n12/01/2026 07:13 - Koffi: IMG-2026.jpg (fichier joint)\nEt la mienne");
+    expect(chat.messages.map((m) => [m.kind, m.text])).toEqual([["media", "Notre plage"], ["photo", "Et la mienne"]]);
+  });
+
+  it("never counts the marker as a word", () => {
+    const chat = parseChat(CAPTIONS);
+    const stats = computeStats(chat, { mapping: ["awa", "koffi"], period: { from: "2026-01-01", to: "2026-12-31" } });
+    const words = stats.topWords.map((w) => w.label);
+    expect(words).toContain("plage");
+    expect(words).not.toContain("omise");
+    expect(words).not.toContain("omis");
+    expect(words).not.toContain("image");
+    expect(stats.media).toMatchObject({ photos: 1, videos: 1, media: 2 });
+  });
+});
+
 describe("computeStats", () => {
+  it("counts each person's habits", () => {
+    const chat = parseChat(`[07/03/2026 06:30:00] Awa: Bonjour ! Qui vient ?
+[07/03/2026 06:31:00] Awa: JE SUIS DÉJÀ LÀ
+[07/03/2026 06:32:00] Awa: https://example.com/plan
+[07/03/2026 15:00:00] Koffi: ok 😂
+[09/03/2026 10:00:00] Awa: Alors`);
+    const stats = computeStats(chat, { mapping: ["awa", "koffi"], period: { from: "2026-01-01", to: "2026-12-31" } });
+    const [awa, koffi] = stats.people;
+    expect(awa).toMatchObject({ texts: 4, questions: 1, exclaims: 1, links: 1, shouts: 1, early: 3, weekend: 3, burst: 3, lastOfDay: 1, restarts: 1, activeDays: 2, longest: 4 });
+    expect(koffi).toMatchObject({ emojis: 1, weekend: 1, burst: 1, lastOfDay: 1, restarts: 1 });
+  });
+
+
   it("computes couple stats", () => {
     const chat = parseChat(ANDROID_FR);
     const stats = computeStats(chat, { mapping: ["marie", "koffi"], period: { from: "2026-01-01", to: "2026-12-31" } });

@@ -27,17 +27,23 @@ import {
 export const M = 90;
 export const INNER = CANVAS_W - 2 * M;
 
-const text = (patch: Partial<TextElement> & Pick<TextElement, "text" | "y" | "size">): TextElement => ({
-  id: uid("e"),
-  kind: "text",
-  x: M,
-  w: INNER,
-  rotation: 0,
-  font: "$body",
-  color: "$ink",
-  align: "center",
-  ...patch,
-});
+/*
+ * Text is drawn a little smaller than the sizes the templates ask for, which
+ * were tuned too large on a phone: titles and figures lose the most, sentences
+ * less, small labels nothing. One place, so every slide stays in proportion.
+ */
+const DISPLAY_SCALE = 0.84;
+const BODY_SCALE = 0.92;
+
+const text = (patch: Partial<TextElement> & Pick<TextElement, "text" | "y" | "size">): TextElement => {
+  const element: TextElement = { id: uid("e"), kind: "text", x: M, w: INNER, rotation: 0, font: "$body", color: "$ink", align: "center", ...patch };
+  if (element.size <= 40) return element;
+  const size = Math.round(element.size * (element.font === "$display" ? DISPLAY_SCALE : BODY_SCALE));
+  // A single line (a figure, a pill) keeps its middle where the template put it.
+  if (element.oneLine) element.y = Math.round(element.y + ((element.size - size) * (element.lineHeight ?? 1.2)) / 2);
+  element.size = size;
+  return element;
+};
 
 /** Small label at the top: a pill, or the date chip of a chat. */
 export function kicker(value: string, y = 200): TextElement {
