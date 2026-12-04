@@ -38,10 +38,37 @@ export function WhatsAppFlow() {
   const [loadingLine, setLoadingLine] = useState(0);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** The file needed the "which date order?" question, so going back from the names returns to it. */
+  const askedOrder = useRef(false);
+  /** History entries added by this flow, so the browser's back button walks the steps too. */
+  const pushed = useRef(0);
 
   useEffect(() => {
     track("type_selected", { type });
   }, [type]);
+
+  function stepBack() {
+    const toOrder = askedOrder.current;
+    setError(null);
+    setStep((current) => (current === "people" ? (toOrder ? "order" : "upload") : current === "order" ? "upload" : current));
+  }
+
+  // The browser's (or the phone's) back button goes to the previous step instead of leaving the flow.
+  useEffect(() => {
+    const onPop = () => {
+      if (pushed.current <= 0) return;
+      pushed.current -= 1;
+      stepBack();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  /** The header's back button: same as the browser's while this flow has history entries. */
+  function goBack() {
+    if (pushed.current > 0) window.history.back();
+    else stepBack();
+  }
 
   useEffect(() => {
     if (step !== "generating") return;
@@ -61,11 +88,15 @@ export function WhatsAppFlow() {
       if (lastYear < Number(YEAR)) setPeriod({ from: `${lastYear}-01-01`, to: `${lastYear}-12-31` });
     }
     if (s.senders.length > 3 && type === "couple") setType("group");
+    if (s.format.ambiguous) askedOrder.current = true;
     setStep(s.format.ambiguous ? "order" : "people");
+    window.history.pushState(null, "", window.location.href);
+    pushed.current += 1;
   }
 
   async function onFile(file: File) {
     setError(null);
+    askedOrder.current = false;
     setStep("parsing");
     track("upload_started", { size: Math.round(file.size / 1024) });
     try {
@@ -169,7 +200,7 @@ export function WhatsAppFlow() {
 
   return (
     <div className="min-h-screen bg-white">
-      <FlowHeader step={stepNumber} closeHref="/creer" />
+      <FlowHeader step={stepNumber} backHref="/creer" onBack={step === "order" || step === "people" ? goBack : undefined} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-8 sm:px-6">
         <div className="inline-flex rounded-lg bg-surface p-1">
           {(["couple", "group"] as const).map((t) => (

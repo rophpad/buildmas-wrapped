@@ -46,7 +46,7 @@ export function FormFlow({ kind }: { kind: ManualKind }) {
 
   return (
     <div className="min-h-screen bg-white pb-28">
-      <FlowHeader step={2} closeHref="/creer" />
+      <FlowHeader step={2} backHref="/creer" />
       <main className="mx-auto max-w-3xl px-4 pt-10 sm:px-6">
         <h1 className="display text-4xl sm:text-5xl">{spec.title}</h1>
         <p className="mt-3 max-w-xl text-muted">{spec.intro}</p>

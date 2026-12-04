@@ -303,7 +303,8 @@ export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
 
   const firstAt = pruned.messages.length ? pruned.messages[0].t : null;
   const lastAt = pruned.messages.length ? pruned.messages[pruned.messages.length - 1].t : null;
-  const sampleLine = sample.find((l) => l.a <= 12 && l.b <= 12) ?? sample[0];
+  // The date shown in the "which order?" question: one that reads differently both ways (not 1/1).
+  const sampleLine = sample.find((l) => l.a <= 12 && l.b <= 12 && l.a !== l.b) ?? sample.find((l) => l.a <= 12 && l.b <= 12) ?? sample[0];
 
   return {
     senders: pruned.senders,
