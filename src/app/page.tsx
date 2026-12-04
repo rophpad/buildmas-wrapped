@@ -1,6 +1,6 @@
 import { ArrowUpRight, BadgeCheck, Check, Coins, Cpu, LockKeyhole, Palette, Send, ShieldCheck, Upload } from "lucide-react";
 import Link from "next/link";
-import { SampleSlide, TemplateRow } from "@/components/Showcase";
+import { HeroStories, TemplateRow } from "@/components/Showcase";
 import { SiteFooter, SiteHeader } from "@/components/site";
 import { TypeIcon } from "@/components/TypeIcon";
 import { formatPrice } from "@/lib/format";
@@ -33,14 +33,6 @@ const STEPS = [
   { pill: "bg-pink", icon: Send, title: "Partagez en story", text: "Images HD ou vidéo avec musique, partage direct sur WhatsApp, ou un lien à envoyer." },
 ];
 
-const HERO_CARDS = [
-  { kind: "business", slideIndex: 1 },
-  { kind: "couple", slideIndex: 0 },
-  { kind: "couple_manual", slideIndex: 0 },
-  { kind: "organisation", slideIndex: 9 },
-  { kind: "custom", slideIndex: 2 },
-] as const;
-
 const MARQUEE = ["100 % privé", "Sans IA", "Prêt en 2 minutes", "Mobile Money", "Stories HD", "Fait au Bénin"];
 
 export default function Home() {
@@ -48,8 +40,8 @@ export default function Home() {
     <>
       <SiteHeader tone="brand" />
       <main className="flex w-full flex-col">
-        {/* Hero */}
-        <section className="bg-brand px-4 pb-16 pt-10 text-center sm:px-6 sm:pb-20 sm:pt-16">
+        {/* Hero: starts behind the transparent header, so the coral goes up to the top of the page. */}
+        <section className="-mt-16 bg-brand px-4 pb-16 pt-26 text-center sm:px-6 sm:pb-20 sm:pt-32">
           <h1 className="display mx-auto max-w-5xl text-[3.4rem] sm:text-[5.5rem] lg:text-[6.5rem]">
             Votre année,
             <br />
@@ -69,13 +61,9 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Same-size cards in a row; the row scrolls sideways when it does not fit (phones). */}
-          <div className="no-scrollbar -mx-4 mt-12 snap-x snap-mandatory overflow-x-auto sm:-mx-6">
-            <div className="mx-auto flex w-max gap-4 px-4 pb-10 pt-2 sm:gap-5 sm:px-6">
-              {HERO_CARDS.map((card) => (
-                <SampleSlide key={`${card.kind}-${card.slideIndex}`} kind={card.kind} slideIndex={card.slideIndex} className="w-[58vw] max-w-[230px] shrink-0 snap-center shadow-float sm:w-[210px]" />
-              ))}
-            </div>
+          {/* Laid out like a row of stories: wraps waiting, the one being played, more waiting. */}
+          <div className="mt-12 pb-8">
+            <HeroStories />
           </div>
 
           <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-semibold">

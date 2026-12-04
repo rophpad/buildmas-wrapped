@@ -28,6 +28,12 @@
     from { transform: translateY(8px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
   }
+  /* The bar of the story being played: when it is full, the next slide comes. */
+  --animate-story: story-fill 2.8s linear both;
+  @keyframes story-fill {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
   --animate-marquee: marquee 30s linear infinite;
   @keyframes marquee {
     from { transform: translateX(0); }
