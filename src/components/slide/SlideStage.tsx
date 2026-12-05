@@ -16,7 +16,8 @@ import {
   type TextElement,
   type Wrap,
 } from "@/lib/wrap/types";
-import { fontFamily, useFontsVersion, useImage } from "./assets";
+import { fontFamily, useEmoji, useFontsVersion, useImage } from "./assets";
+import { Drawing, DRAWINGS } from "./drawings";
 
 export type WatermarkMode = "full" | "credit" | "none";
 
@@ -335,7 +336,10 @@ function TextNode({ el, ctx }: { el: TextElement; ctx: Ctx }) {
         (chat ? (
           <Bubble x={boxX} w={boxW} h={boxH} fill={ctx.color(bg)} side={chat} ticks={ticks} />
         ) : (
-          <Rect x={boxX} y={0} width={boxW} height={boxH} cornerRadius={Math.min(44, boxH / 2)} fill={ctx.color(bg)} />
+          <>
+            {el.outline && <Rect x={boxX + 7} y={11} width={boxW} height={boxH} cornerRadius={Math.min(el.radius ?? 44, boxH / 2)} fill={ctx.color(el.outline)} />}
+            <Rect x={boxX} y={0} width={boxW} height={boxH} cornerRadius={Math.min(el.radius ?? 44, boxH / 2)} fill={ctx.color(bg)} stroke={el.outline ? ctx.color(el.outline) : undefined} strokeWidth={6} />
+          </>
         ))}
       <Text
         x={bg ? boxX + padX : 0}
@@ -444,16 +448,27 @@ export const STICKERS: { id: string; label: string }[] = [
   { id: "bubble", label: "Bulle" },
   { id: "ticks", label: "Coches" },
   { id: "squiggle", label: "Vague" },
+  ...DRAWINGS,
 ];
+
+/**
+ * One emoji in a square, from the vector set, so it stays sharp at any size.
+ * An emoji the set does not have is written with the device's own emoji font,
+ * which fills the same square.
+ */
+function Emoji({ value, x, y, size }: { value: string; x: number; y: number; size: number }) {
+  const image = useEmoji(value);
+  if (image) return <KImage image={image} x={x} y={y} width={size} height={size} sceneFunc={drawPhoto} />;
+  if (image === undefined) return null;
+  return <Text text={value} x={x - size / 2} y={y} width={size * 2} align="center" fontSize={size} fontFamily={fontFamily("inter")} />;
+}
 
 function StickerNode({ el, ctx }: { el: StickerElement; ctx: Ctx }) {
   const ink = ctx.color("$ink");
   const fill = ctx.color(el.color ?? "$c2");
   const w = el.w;
   const r = w / 2;
-  if (el.stickerId.startsWith("emoji:")) {
-    return <Text text={el.stickerId.slice(6)} fontSize={w * 0.86} width={w} align="center" fontFamily={fontFamily("inter")} />;
-  }
+  if (el.stickerId.startsWith("emoji:")) return <Emoji value={el.stickerId.slice(6)} x={w * 0.07} y={0} size={w * 0.86} />;
   switch (el.stickerId) {
     case "star":
       return <Star x={r} y={r} numPoints={5} innerRadius={r * 0.5} outerRadius={r} fill={fill} lineJoin="round" stroke={fill} strokeWidth={w * 0.06} />;
@@ -504,11 +519,20 @@ function StickerNode({ el, ctx }: { el: StickerElement; ctx: Ctx }) {
       return <Line points={points} stroke={fill} strokeWidth={w * 0.07} tension={0.5} lineCap="round" lineJoin="round" />;
     }
     default:
-      return null;
+      return <Drawing id={el.stickerId} w={w} fill={fill} />;
   }
 }
 
 /* ---------------- Images ---------------- */
+
+/**
+ * Draws a photo with the browser's best resampling. A slide on screen is much
+ * smaller than its photos: shrunk the quick way, fine detail turns jagged.
+ */
+function drawPhoto(context: Konva.Context, shape: Konva.Shape) {
+  context._context.imageSmoothingQuality = "high";
+  (shape as Konva.Image)._sceneFunc(context);
+}
 
 function ImageNode({ el, ctx }: { el: ImageElement; ctx: Ctx }) {
   const image = useImage(el.url || undefined);
@@ -572,7 +596,7 @@ function ImageNode({ el, ctx }: { el: ImageElement; ctx: Ctx }) {
         />
       )}
       <Group clipFunc={(c) => traceMask(c as unknown as Tracer, el.mask, el.w, el.h, radius)}>
-        {image ? <KImage image={image} width={el.w} height={el.h} crop={crop} /> : <Rect width={el.w} height={el.h} fill={ctx.color("$card")} opacity={0.5} />}
+        {image ? <KImage image={image} width={el.w} height={el.h} crop={crop} sceneFunc={drawPhoto} /> : <Rect width={el.w} height={el.h} fill={ctx.color("$card")} opacity={0.5} />}
       </Group>
     </>
   );
@@ -679,7 +703,7 @@ function ChartNode({ el, ctx, data }: { el: ChartElement; ctx: Ctx; data: { labe
           const size = unit * s;
           return (
             <Group key={i}>
-              <Text x={el.w * cx - size} y={el.h * cy - size / 2} width={size * 2} align="center" text={d.label} fontSize={size} fontFamily={body} />
+              <Emoji value={d.label} x={el.w * cx - size / 2} y={el.h * cy - size / 2} size={size} />
               {i < 3 && (
                 <Text x={el.w * cx - 150} y={el.h * cy + size * 0.58} width={300} align="center" text={`×${formatShort(d.value)}`} fontFamily={display} fontStyle={displayWeight} fontSize={i === 0 ? 56 : 38} fill={c0} />
               )}
@@ -815,7 +839,7 @@ function Background({ slide, ctx }: { slide: Slide; ctx: Ctx }) {
   return (
     <Group>
       <Rect name="bg" width={CANVAS_W} height={CANVAS_H} fill={bg} />
-      {image && <KImage name="bg" image={image} width={CANVAS_W} height={CANVAS_H} crop={crop} />}
+      {image && <KImage name="bg" image={image} width={CANVAS_W} height={CANVAS_H} crop={crop} sceneFunc={drawPhoto} />}
       {image && <Rect name="bg" width={CANVAS_W} height={CANVAS_H} fill="#000000" opacity={0.42} />}
       <Group listening={false}>
         <Pattern kind={image ? "none" : pattern} ink={ctx.color("$ink")} soft={ctx.color("$card")} accent={ctx.color("$accent")} palette={ctx.theme.palette} seed={slide.id} />

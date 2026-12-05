@@ -5,7 +5,7 @@ export const CANVAS_H = 1920;
 
 export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github" | "basket";
 
-export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono";
+export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono" | "antonio" | "bowlby";
 
 /**
  * Colors are either a hex value or a theme token ("$ink", "$bg", "$accent",
@@ -41,6 +41,10 @@ export type TextElement = Base & {
   /** Flat box behind the text (a pill, or a chat bubble in the WhatsApp style). */
   bg?: ColorValue | null;
   padding?: number;
+  /** Corner radius of the box; a pill when left out. */
+  radius?: number;
+  /** Draws the box like a sticker: a line around it and a hard shadow, in this colour. */
+  outline?: ColorValue | null;
   /** Chat styles draw the box as a message bubble: received ("in") or sent ("out"). */
   bubble?: "in" | "out";
   /** Shrinks the text until it is no taller than this (keeps layouts tidy with any font). */

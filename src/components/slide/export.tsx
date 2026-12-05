@@ -4,7 +4,7 @@ import { zipSync } from "fflate";
 import type Konva from "konva";
 import { createRoot } from "react-dom/client";
 import { CANVAS_W, type Slide, type Wrap } from "@/lib/wrap/types";
-import { ensureFonts, loadImage } from "./assets";
+import { assetsSettled, ensureFonts, loadImage } from "./assets";
 import SlideStage, { type WatermarkMode } from "./SlideStage";
 
 const RENDER_W = 360;
@@ -42,6 +42,12 @@ export async function renderSlidePng(wrap: Wrap, slide: Slide, watermark: Waterm
           }}
         />,
       );
+    });
+    // Emojis are fetched once the slide asks for them: wait, then let it redraw.
+    await assetsSettled();
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      setTimeout(resolve, 200);
     });
     stage.draw();
     const blob = await new Promise<Blob>((resolve, reject) =>

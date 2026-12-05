@@ -72,13 +72,25 @@ describe("generateBasketWrap", () => {
     expect(text).toContain("Contre Porto-Novo");
   });
 
-  it("puts a stock photo on the cover until the player adds their own", () => {
-    const cover = (photo: string) => {
-      const slide = generateBasketWrap({ id: "w", values: { ...BASKET_SAMPLE, photo } }).slides[0];
-      return slide.elements.find((el) => el.kind === "image");
-    };
-    expect(cover("")).toMatchObject({ url: "/photos/basket-hoop.jpg" });
-    expect(cover("data:image/jpeg;base64,AAAA")).toMatchObject({ url: "data:image/jpeg;base64,AAAA" });
+  it("draws the jersey with its number on the cover, and shows the player's photo when there is one", () => {
+    const cover = (photo: string) => generateBasketWrap({ id: "w", values: { ...BASKET_SAMPLE, photo } }).slides[0].elements;
+    const drawn = cover("");
+    expect(drawn.some((el) => el.kind === "image")).toBe(false);
+    expect(drawn.some((el) => el.kind === "sticker" && el.stickerId === "jersey")).toBe(true);
+    expect(drawn.some((el) => el.kind === "text" && el.text === "7")).toBe(true);
+    expect(cover("data:image/jpeg;base64,AAAA").find((el) => el.kind === "image")).toMatchObject({ url: "data:image/jpeg;base64,AAAA" });
+  });
+
+  it("uses drawings, not photos, and a drawing the renderer knows on every answer", () => {
+    const wrap = generateBasketWrap({ id: "w", values: BASKET_SAMPLE });
+    expect(wrap.themeId).toBe("cartoon");
+    expect(wrap.slides.some((s) => s.background.imageUrl)).toBe(false);
+    const known = ["ball", "hoop", "sneaker", "jersey", "hand", "whistle", "trophy", "stopwatch"];
+    for (const slide of wrap.slides) {
+      const drawings = slide.elements.flatMap((el) => (el.kind === "sticker" && !el.stickerId.startsWith("emoji:") ? [el.stickerId] : []));
+      if (slide.templateId !== "basket/profile" && slide.templateId !== "basket/card") expect(drawings.length).toBeGreaterThan(0);
+      for (const id of drawings) expect(known).toContain(id);
+    }
   });
 
   it("still makes a wrap from an unfinished quiz", () => {

@@ -85,6 +85,13 @@ export default function PrivacyPage() {
             ))}
           </ul>
         </section>
+        <p className="mt-6 text-xs text-muted">
+          Les emojis des slides sont ceux de Twemoji, © Twitter, Inc. et autres contributeurs, sous licence{" "}
+          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC-BY 4.0
+          </a>
+          .
+        </p>
       </main>
       <SiteFooter />
     </>

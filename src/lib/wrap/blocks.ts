@@ -141,6 +141,18 @@ export function rows(items: { value?: string; label: string }[], y = 700, height
   return out;
 }
 
+/** Turns elements together around a point, like one piece of paper. */
+export function turn(elements: Element[], degrees: number, cx: number, cy: number): Element[] {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return elements.map((el) => {
+    const dx = el.x - cx;
+    const dy = el.y - cy;
+    return { ...el, x: Math.round(cx + dx * cos - dy * sin), y: Math.round(cy + dx * sin + dy * cos), rotation: el.rotation + degrees };
+  });
+}
+
 export function slide(templateId: string, swatch: number, elements: Element[], durationMs = 4000): Slide {
   return { id: uid("s"), templateId, hidden: false, durationMs, swatch, background: { color: "$bg" }, elements };
 }

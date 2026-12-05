@@ -1,6 +1,8 @@
 import { dayName, formatNumber, MONTH_INITIALS } from "@/lib/format";
 import type { Counted } from "@/lib/stats/compute";
 import { big, body, card, chart, headline, hero, INNER, kicker, M, portrait, rows, slide, sticker, tag } from "./blocks";
+import { farewell, figure, memory, note, opening, poster, roll, tally, tiles, two } from "./collage";
+import * as enseigne from "./enseigne";
 import { STOCK } from "./stock";
 import { THEME_FOR_TYPE } from "./themes";
 import type { Element, Fact, Slide, TextElement, Wrap } from "./types";
@@ -33,7 +35,7 @@ export type FormSpec = {
 
 const YEAR = 2026;
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const photoUrl = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=70`;
+const photoUrl = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&q=80`;
 
 /* ------------------------------------------------------------------ */
 /* Reading answers                                                      */
@@ -187,38 +189,41 @@ function buildBusiness(v: FormValues, deck: Deck) {
     .sort((a, b) => b.value - a.value);
   const months = (Array.isArray(v.months) ? v.months : []).map((row) => toNumber(row.value) ?? 0);
 
-  // Stock photos sit behind the figures; the cover stays the business's own (its logo or photo).
+  // Stock photos go with the figures and the thanks; the cover stays the business's own (its logo or photo).
   const photos = STOCK.business;
-  deck.add("business/cover", cover(`Bilan ${YEAR}`, name, "arch", "star", str(v, "photo"), str(v, "tagline"), `Notre année ${YEAR}, en chiffres. Et c'est grâce à vous.`));
+  const tag = String(YEAR);
+  // Photos sit on one side, then the other.
+  const flip = () => deck.slides.length % 2 === 0;
+  deck.add("business/cover", enseigne.opening("Bilan", tag, name, str(v, "tagline"), str(v, "photo"), `Notre année ${YEAR}, en chiffres. Et c'est grâce à vous.`));
   if (clients) {
-    deck.photo("business/clients", number("Clients", "Vous étiez", formatNumber(clients), "clients", `Merci à chacun de vous pour votre confiance en ${YEAR}.`, "🙏"), photos.clients);
+    deck.add("business/clients", enseigne.figure("Clients", tag, "Vous étiez", formatNumber(clients), "clients", `Merci à chacun de vous pour votre confiance en ${YEAR}.`, photos.clients, flip()));
     deck.fact("clients", "clients", formatNumber(clients), "🙏");
   }
   if (orders) {
     const perDay = orders / 365;
     const rhythm = perDay >= 1 ? `Soit ${formatNumber(perDay)} par jour, toute l'année.` : `Soit ${formatNumber(orders / 52)} par semaine, toute l'année.`;
-    deck.photo("business/orders", number("Commandes", "Ensemble, on a servi", formatNumber(orders), "commandes", rhythm, "📦"), photos.orders);
+    deck.add("business/orders", enseigne.figure("Commandes", tag, "Ensemble, on a servi", formatNumber(orders), "commandes", rhythm, photos.orders, flip()));
     deck.fact("orders", "commandes", formatNumber(orders), "📦");
   }
   if (best) {
-    deck.add("business/best", words("Best-seller", "Votre préféré", best, bestCount ? `Vendu ${formatNumber(bestCount)} fois en ${YEAR}.` : "Le produit que vous avez le plus choisi."));
+    deck.add("business/best", enseigne.words("Best-seller", tag, "Votre préféré", best, bestCount ? `Vendu ${formatNumber(bestCount)} fois en ${YEAR}.` : "Le produit que vous avez le plus choisi."));
   }
   if (products.length >= 2) {
     deck.data.products = products.slice(0, 5);
-    deck.add("business/products", ranking("Top produits", "Vos favoris", "products", `${products[0].label} arrive en tête.`));
+    deck.add("business/products", enseigne.ranking("Top produits", tag, "Vos favoris", "products", `${products[0].label} arrive en tête.`));
   }
   if (months.length === 12 && months.some((n) => n > 0)) {
     deck.data.months = months.map((value, i) => ({ label: MONTH_INITIALS[i], value }));
     const top = months.indexOf(Math.max(...months));
-    deck.add("business/months", bars("Notre mois record", MONTHS[top], "months", `En ${MONTHS[top]}, on a battu tous nos records : ${formatNumber(months[top])}.`));
+    deck.add("business/months", enseigne.bars("Notre mois record", tag, MONTHS[top], "months", `En ${MONTHS[top]}, on a battu tous nos records : ${formatNumber(months[top])}.`));
   }
   if (team) {
-    deck.photo("business/team", number("L'équipe", "Derrière chaque commande", formatNumber(team), team > 1 ? "personnes" : "personne", "Une équipe qui a tout donné cette année.", "💪"), photos.team);
+    deck.add("business/team", enseigne.figure("L'équipe", tag, "Derrière chaque commande", formatNumber(team), team > 1 ? "personnes" : "personne", "Une équipe qui a tout donné cette année.", photos.team, flip()));
     deck.fact("team", "personnes dans l'équipe", formatNumber(team), "💪");
   }
-  if (str(v, "thanks")) deck.add("business/thanks", words("Merci", "Un mot pour vous", str(v, "thanks"), ""));
-  if (str(v, "teaser")) deck.add("business/teaser", words(String(YEAR + 1), "Et l'année prochaine ?", str(v, "teaser"), "On vous en dit plus très vite."));
-  deck.add("business/closing", closing(name, "Merci !", "heart", photos.thanks, `Rendez-vous en ${YEAR + 1}.`));
+  if (str(v, "thanks")) deck.add("business/thanks", enseigne.words("Merci", tag, "Un mot pour vous", str(v, "thanks"), ""));
+  if (str(v, "teaser")) deck.add("business/teaser", enseigne.words(String(YEAR + 1), tag, "Et l'année prochaine ?", str(v, "teaser"), "On vous en dit plus très vite."));
+  deck.add("business/closing", enseigne.farewell("Merci !", photos.thanks, `Rendez-vous en ${YEAR + 1}`));
   return name;
 }
 
@@ -339,48 +344,56 @@ function buildSolo(v: FormValues, deck: Deck) {
   const trips = list(v, "trips", "place");
   const counts = list(v, "counts", "label").filter((row) => row.value?.trim());
 
-  // A stock photo sits behind each of the four figures; the cover and the travel memory keep the person's own.
+  // Every photo is a numbered print: the person's own on the cover and the travel memory, a stock one on each of the four figures.
   const photos = STOCK.solo;
-  deck.add("solo/cover", cover(`Mon ${YEAR}`, name, "arch", "star", str(v, "photo"), str(v, "word"), `Mon année ${YEAR}, rien qu'à moi.`));
+  let prints = 0;
+  // What the year was made of, as a row of round icons under the sentences.
+  const made = [books && "📚", films && "🎬", str(v, "series") && "📺", trips.length > 0 && "✈️", workouts && "💪", str(v, "song") && "🎧"].filter(Boolean) as string[];
+  // Cards lean one way, then the other.
+  const lean = () => deck.slides.length % 2 === 1;
+  const word = str(v, "word");
+  deck.add("solo/cover", opening("Mon année", String(YEAR), name, two(++prints), str(v, "photo"), word ? { label: "Mon mot", word } : null));
 
   if (books) {
-    deck.photo("solo/books", number("Lecture", "Cette année, j'ai lu", formatNumber(books), plural(books, "livre", "livres"), pace(books), "📚"), photos.books);
+    deck.add("solo/books", figure("Lecture", "J'ai lu", `${formatNumber(books)} ${plural(books, "livre", "livres")}`, "📚", photos.books, ++prints, pace(books)));
     deck.fact("books", plural(books, "livre lu", "livres lus"), formatNumber(books), "📚");
   }
-  if (str(v, "bestBook")) deck.add("solo/book", words("Coup de cœur", "Mon livre de l'année", str(v, "bestBook"), str(v, "bookNote")));
+  if (str(v, "bestBook")) deck.add("solo/book", poster("Coup de cœur", "Mon livre", "de l'année", str(v, "bestBook"), "📖", str(v, "bookNote"), lean()));
 
   if (films) {
-    deck.photo("solo/films", number("Écrans", "J'ai regardé", formatNumber(films), plural(films, "film", "films"), pace(films), "🎬"), photos.films);
+    deck.add("solo/films", figure("Écrans", "J'ai regardé", `${formatNumber(films)} ${plural(films, "film", "films")}`, "🎬", photos.films, ++prints, pace(films)));
     deck.fact("films", plural(films, "film vu", "films vus"), formatNumber(films), "🎬");
   }
-  if (str(v, "bestFilm")) deck.add("solo/film", words("Coup de cœur", "Mon film de l'année", str(v, "bestFilm"), str(v, "filmNote")));
-  if (str(v, "series")) deck.add("solo/series", words("Série", "La série que j'ai dévorée", str(v, "series"), ""));
+  if (str(v, "bestFilm")) deck.add("solo/film", poster("Coup de cœur", "Mon film", "de l'année", str(v, "bestFilm"), "🍿", str(v, "filmNote"), lean()));
+  if (str(v, "series")) deck.add("solo/series", poster("Série", "La série que", "j'ai dévorée", str(v, "series"), "📺", "", lean()));
 
   if (trips.length === 1) {
-    deck.photo("solo/trips", words("Voyage", "Mon voyage de l'année", trips[0].place.trim(), trips[0].when?.trim() ?? ""), photos.trips);
+    const when = trips[0].when?.trim();
+    deck.add("solo/trips", figure(when ? `Voyage · ${when}` : "Voyage", "Mon voyage", trips[0].place.trim(), "✈️", photos.trips, ++prints, ""));
   } else if (trips.length >= 2) {
     const more = trips.length > 5 ? `Et ${trips.length - 5} de plus.` : "";
-    deck.photo("solo/trips", listing("Voyages", `${trips.length} destinations`, trips.map((row) => ({ label: row.when?.trim() ? `${row.place.trim()} · ${row.when.trim()}` : row.place.trim() })), more), photos.trips);
+    const places = trips.map((row) => (row.when?.trim() ? `${row.place.trim()} · ${row.when.trim()}` : row.place.trim()));
+    deck.add("solo/trips", roll("Voyages", "Mes voyages", `${trips.length} destinations`, places, photos.trips, more));
   }
   if (trips.length) deck.fact("trips", plural(trips.length, "destination", "destinations"), formatNumber(trips.length), "✈️");
   if (str(v, "tripMemory") || str(v, "tripPhoto")) {
-    const memory = str(v, "tripMemory");
-    if (str(v, "tripPhoto")) deck.add("solo/trip", cover("Souvenir", "Mon plus beau voyage", "arch", "star", str(v, "tripPhoto"), "", memory));
-    else deck.add("solo/trip", words("Souvenir", "Mon plus beau voyage", memory, ""));
+    const told = str(v, "tripMemory");
+    if (str(v, "tripPhoto")) deck.add("solo/trip", memory("Souvenir", "Mon plus", "beau voyage", str(v, "tripPhoto"), told, ++prints));
+    else deck.add("solo/trip", note("Souvenir", "Mon plus", "beau voyage", told, "🌅", made));
   }
 
   if (workouts) {
-    deck.photo("solo/sport", number(sport || "Sport", "J'ai bougé", formatNumber(workouts), plural(workouts, "séance", "séances"), pace(workouts), "💪"), photos.sport);
+    deck.add("solo/sport", figure(sport || "Sport", "J'ai bougé", `${formatNumber(workouts)} ${plural(workouts, "séance", "séances")}`, "💪", photos.sport, ++prints, pace(workouts)));
     deck.fact("workouts", plural(workouts, "séance de sport", "séances de sport"), formatNumber(workouts), "💪");
   }
-  if (str(v, "record")) deck.add("solo/record", words("Record", "Mon record de l'année", str(v, "record"), ""));
+  if (str(v, "record")) deck.add("solo/record", poster("Record", "Mon record", "de l'année", str(v, "record"), "🏆", "", lean()));
 
   counts.slice(0, 4).forEach((row, i) => {
-    deck.add("solo/count", number(`${YEAR} en chiffres`, row.title?.trim() || "Et aussi", shown(row.value), row.label.trim(), row.note?.trim() ?? ""));
+    deck.add("solo/count", tally(`${YEAR} en chiffres`, row.title?.trim() || "Et aussi", shown(row.value), row.label.trim(), row.note?.trim() ?? ""));
     deck.fact(`count.${i}`, row.label.trim(), shown(row.value), "✨");
   });
-  if (str(v, "song")) deck.add("solo/song", words("Musique", "Ma chanson de l'année", str(v, "song"), ""));
-  if (str(v, "proud")) deck.add("solo/proud", words("Fierté", "Ce que je retiens", str(v, "proud"), ""));
+  if (str(v, "song")) deck.add("solo/song", poster("Musique", "Ma chanson", "de l'année", str(v, "song"), "🎧", "", lean()));
+  if (str(v, "proud")) deck.add("solo/proud", note("Fierté", "Ce que", "je retiens", str(v, "proud"), "✨", made));
 
   // The whole year on one slide, the one to share: only with two figures or more.
   const recap = [
@@ -389,10 +402,10 @@ function buildSolo(v: FormValues, deck: Deck) {
     trips.length > 0 && { value: formatNumber(trips.length), label: plural(trips.length, "voyage", "voyages") },
     workouts && { value: formatNumber(workouts), label: plural(workouts, "séance de sport", "séances de sport") },
   ].filter(Boolean) as { value: string; label: string }[];
-  if (recap.length >= 2) deck.add("solo/recap", listing("En bref", `Mon ${YEAR}`, recap, ""));
+  if (recap.length >= 2) deck.add("solo/recap", tiles(name, `Mon ${YEAR}`, "en bref", recap));
 
-  if (str(v, "wish")) deck.add("solo/wish", words(String(YEAR + 1), "Pour l'année prochaine", str(v, "wish"), ""));
-  deck.add("solo/closing", closing(name, `À ${YEAR + 1} !`, "emoji:🥂", "", `C'était mon ${YEAR}.`));
+  if (str(v, "wish")) deck.add("solo/wish", note(String(YEAR + 1), "Pour l'année", "prochaine", str(v, "wish"), "🎯", made));
+  deck.add("solo/closing", farewell("C'était", `mon ${YEAR}`, `À ${YEAR + 1} !`, "🥂"));
   return name;
 }
 

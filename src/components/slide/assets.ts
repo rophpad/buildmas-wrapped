@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { emojiFiles } from "@/lib/emoji";
 import { FONTS } from "@/lib/wrap/themes";
 import type { FontKey } from "@/lib/wrap/types";
 
@@ -96,4 +97,78 @@ export function useImage(url: string | undefined) {
   // No url, no image: a photo that was removed must not stay on screen.
   if (!url) return null;
   return cache.get(url) ?? image;
+}
+
+/* ---------------- Emojis ---------------- */
+
+/** Vector drawings by emoji; null for an emoji the set does not have. */
+const emojis = new Map<string, HTMLImageElement | null>();
+const emojiLoads = new Map<string, Promise<HTMLImageElement | null>>();
+
+/*
+ * The files have no size of their own. Some browsers draw a vector image at
+ * its own size and then stretch it: give it more pixels than a slide ever asks.
+ */
+const EMOJI_PX = 640;
+
+function emojiImage(svg: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new window.Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Emoji illisible"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace("<svg ", `<svg width="${EMOJI_PX}" height="${EMOJI_PX}" `))}`;
+  });
+}
+
+/** The vector drawing of an emoji, or null when the set does not have it. */
+export function loadEmoji(emoji: string): Promise<HTMLImageElement | null> {
+  if (emojis.has(emoji)) return Promise.resolve(emojis.get(emoji) ?? null);
+  const inflight = emojiLoads.get(emoji);
+  if (inflight) return inflight;
+  const promise = (async () => {
+    for (const file of emojiFiles(emoji)) {
+      const response = await fetch(`/emoji/${file}.svg`);
+      if (!response.ok) continue;
+      const svg = await response.text();
+      if (svg.startsWith("<svg ")) return emojiImage(svg);
+    }
+    return null;
+  })()
+    .then((image) => {
+      emojis.set(emoji, image);
+      return image;
+    })
+    // Offline: the device's emoji for now, and another try next time.
+    .catch(() => null)
+    .finally(() => emojiLoads.delete(emoji));
+  emojiLoads.set(emoji, promise);
+  return promise;
+}
+
+/**
+ * The vector drawing of an emoji: undefined while it loads, null when it has
+ * to be drawn with the device's own emoji font.
+ */
+export function useEmoji(emoji: string) {
+  const [failed, setFailed] = useState(false);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (emojis.has(emoji)) return;
+    let alive = true;
+    void loadEmoji(emoji).then((image) => {
+      if (!alive) return;
+      if (!image) setFailed(true);
+      redraw((n) => n + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [emoji]);
+  const image = emojis.get(emoji);
+  return image === undefined && failed ? null : image;
+}
+
+/** Resolves once every photo and emoji asked for so far has arrived or failed. */
+export async function assetsSettled() {
+  while (pending.size || emojiLoads.size) await Promise.allSettled([...pending.values(), ...emojiLoads.values()]);
 }

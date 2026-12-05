@@ -1,9 +1,8 @@
 import { formatNumber } from "@/lib/format";
-import { big, body, card, headline, INNER, kicker, label, M, shape, sticker } from "./blocks";
-import { cover, Deck, number, present, words } from "./manual";
-import { STOCK } from "./stock";
+import { answer, farewell, figure, opening, profile as profileSlide, ratings as ratingsSlide } from "./cartoon";
+import { Deck } from "./manual";
 import { THEME_FOR_TYPE } from "./themes";
-import { CANVAS_W, type Element, type Wrap } from "./types";
+import type { Wrap } from "./types";
 
 /*
  * The basketball player's wrap, made from a quiz: no statistics to dig up, ten
@@ -40,8 +39,8 @@ type Question = {
   /** Small label and headline of its slide; without them the answer has no slide of its own. */
   kick?: string;
   head?: string;
-  /** A photo behind its slide. */
-  photo?: string;
+  /** The drawing on its slide: "ball", "hoop", "sneaker"… */
+  art?: string;
   choices: Choice[];
 };
 
@@ -62,7 +61,7 @@ const QUESTIONS: Question[] = [
     title: "Tu marques plus à 3 points ou à 2 points ?",
     kick: "Le tir",
     head: "Ta zone",
-    photo: STOCK.basket.ball,
+    art: "ball",
     choices: [
       { id: "trois", label: "À 3 points", word: "3 pts", unit: "de loin", line: "Derrière la ligne, tu es chez toi. Même quand ça ne rentre pas.", profiles: { sniper: 4 }, ratings: { tir: 16 } },
       { id: "deux", label: "À 2 points", word: "2 pts", unit: "près du cercle", line: "Tu vas chercher tes points là où ça cogne. Le spectacle, c'est pour les autres.", profiles: { sangfroid: 1, fusee: 1 }, ratings: { tir: 10 } },
@@ -74,7 +73,7 @@ const QUESTIONS: Question[] = [
     title: "Tu as dunké cette année ?",
     kick: "Le dunk",
     head: "Dunké cette année ?",
-    photo: STOCK.basket.rim,
+    art: "hoop",
     choices: [
       { id: "match", label: "Oui, en match", word: "Oui", unit: "en match", line: "Devant témoins. La vidéo existe, et tout le monde l'a déjà reçue.", profiles: { fusee: 6 }, ratings: { mental: 4 } },
       { id: "entrainement", label: "Oui, à l'entraînement", word: "Oui", unit: "à l'entraînement", line: "Sans défenseur, sans arbitre, sans vidéo. Mais ça compte.", profiles: { fusee: 3 } },
@@ -87,6 +86,7 @@ const QUESTIONS: Question[] = [
     title: "Quand tu as le ballon ?",
     kick: "Balle en main",
     head: "Quand tu as le ballon",
+    art: "sneaker",
     choices: [
       { id: "tire", label: "Je tire", word: "Tu tires", line: "Ouvert ou pas, c'est un détail. La passe est une option, pas une obligation.", profiles: { sniper: 2, sangfroid: 1 }, ratings: { tir: 8, passe: -6 } },
       { id: "passe", label: "Je passe", word: "Tu passes", line: "Tu fais briller les autres. Ils ne te remercient jamais assez.", profiles: { chef: 4 }, ratings: { passe: 20 } },
@@ -98,6 +98,7 @@ const QUESTIONS: Question[] = [
     title: "En défense ?",
     kick: "La défense",
     head: "En défense",
+    art: "hand",
     choices: [
       { id: "colle", label: "Je colle mon joueur", word: "Une sangsue", line: "Ton joueur te retrouve jusque dans le vestiaire.", profiles: { mur: 4 }, ratings: { defense: 20 } },
       { id: "vole", label: "Je vole des ballons", word: "Mains rapides", line: "Le ballon change de propriétaire sans prévenir.", profiles: { pickpocket: 6 }, ratings: { defense: 16 } },
@@ -110,6 +111,7 @@ const QUESTIONS: Question[] = [
     title: "Tes lancers francs ?",
     kick: "Lancers francs",
     head: "Seul sur la ligne",
+    art: "hoop",
     choices: [
       { id: "rentre", label: "Ça rentre", word: "Ça rentre", line: "Seul sur la ligne, tu ne trembles pas. Enfin, selon toi.", profiles: { sniper: 1, sangfroid: 2 }, ratings: { tir: 10, mental: 6 } },
       { id: "moitie", label: "Une fois sur deux", word: "1/2", unit: "une fois sur deux", line: "Pile ou face. Tes coéquipiers retiennent leur souffle à chaque fois." },
@@ -121,6 +123,7 @@ const QUESTIONS: Question[] = [
     title: "Dernière possession, match serré ?",
     kick: "Money time",
     head: "Dernière possession",
+    art: "stopwatch",
     choices: [
       { id: "tir", label: "Je prends le tir", word: "Donnez-moi la balle", line: "Match serré, dernière seconde : tu veux le ballon. Le résultat, on verra après.", profiles: { sangfroid: 5 }, ratings: { mental: 20 } },
       { id: "passe", label: "Je donne au meilleur", word: "Bon choix", line: "Tu connais tes limites. C'est rare, et c'est précieux.", profiles: { chef: 2 }, ratings: { mental: 6, passe: 6 } },
@@ -132,7 +135,7 @@ const QUESTIONS: Question[] = [
     title: "L'entraînement ?",
     kick: "L'entraînement",
     head: "Présence",
-    photo: STOCK.basket.gym,
+    art: "jersey",
     choices: [
       { id: "toujours", label: "Toujours là", word: "Toujours là", line: "Premier arrivé, dernier parti. Le coach t'adore.", profiles: { couteau: 2 }, ratings: { mental: 10, defense: 4 } },
       { id: "parfois", label: "Quand je peux", word: "Quand tu peux", line: "Et tu peux… de temps en temps." },
@@ -144,6 +147,7 @@ const QUESTIONS: Question[] = [
     title: "Ton geste signature ?",
     kick: "Geste signature",
     head: "Ta spécialité",
+    art: "ball",
     choices: [
       { id: "stepback", label: "Step-back", word: "Step-back", line: "Un pas en arrière, un tir, et tu regardes déjà le banc.", profiles: { sniper: 3 }, ratings: { tir: 6 } },
       { id: "crossover", label: "Crossover", word: "Crossover", line: "Des chevilles ont souffert cette année. Pas les tiennes.", profiles: { artiste: 4 } },
@@ -157,6 +161,7 @@ const QUESTIONS: Question[] = [
     title: "Ton excuse préférée ?",
     kick: "Après la défaite",
     head: "Ton excuse préférée",
+    art: "whistle",
     choices: [
       { id: "arbitre", label: "L'arbitre", word: "L'arbitre", line: "Il a sifflé contre toi toute l'année. Tu as les preuves." },
       { id: "chaussures", label: "Mes chaussures", word: "Tes chaussures", line: "Avec une autre paire, c'était 30 points. Minimum." },
@@ -267,26 +272,6 @@ export function basketResult(answers: Record<string, string>): BasketResult {
 /* The slides                                                           */
 /* ------------------------------------------------------------------ */
 
-/** The player card: one line per rating, with its figure and a gauge filled out of 99. */
-function ratingRows(ratings: BasketResult["ratings"], y = 700, height = 680): Element[] {
-  const gap = 24;
-  const rowH = Math.floor((height - gap * (ratings.length - 1)) / ratings.length);
-  const barX = M + 540;
-  const barW = INNER - 540 - 44;
-  const barH = 30;
-  return ratings.flatMap((rating, i) => {
-    const top = y + i * (rowH + gap);
-    const barY = Math.round(top + (rowH - barH) / 2);
-    return [
-      card(M, top, INNER, rowH, "$card", "in"),
-      big(String(rating.value), top + rowH / 2 - 62, 124, "$cardInk", M + 30, 190),
-      { ...label(rating.label, M + 236, Math.round(top + rowH / 2 - 38), 290, 66, "$cardInk", "left"), font: "$display" as const, oneLine: true },
-      shape("rect", barX, barY, barW, barH, "$bg"),
-      shape("rect", barX, barY, Math.round((barW * rating.value) / RATING_MAX), barH, "$accent"),
-    ];
-  });
-}
-
 export function generateBasketWrap(input: { id: string; values: BasketValues; themeId?: string }): Wrap {
   const v = input.values;
   const name = v.name.trim() || "Mon année basket";
@@ -295,65 +280,51 @@ export function generateBasketWrap(input: { id: string; values: BasketValues; th
   const picks = chosen(v.answers);
   const poste = picks.find((pick) => pick.question.key === "poste")?.choice.word ?? "";
   const result = basketResult(v.answers);
-  const photos = STOCK.basket;
   const deck = new Deck();
+  // The bar at the top of each slide reads like a scoreboard.
+  const score = (middle: string) => ({ left: "Saison", middle, right: String(YEAR) });
+  // Drawings sit on one side, then the other.
+  const flip = () => deck.slides.length % 2 === 1;
 
   // The first three slides are the free ones: the cover, then the two answers people laugh at first.
-  const badge = [jersey && `#${jersey}`, poste].filter(Boolean).join(" · ");
-  deck.add("basket/cover", cover(`Saison ${YEAR}`, name, "arch", "star", v.photo || photos.hoop, badge, team ? `Ta saison ${YEAR} avec ${team}, selon toi.` : `Ta saison ${YEAR}, selon toi.`));
+  deck.add(
+    "basket/cover",
+    opening({ left: poste || "Basket", middle: `Saison ${YEAR}`, right: jersey ? `#${jersey}` : "Selon toi" }, name, jersey, v.photo, team ? `Ta saison ${YEAR} avec ${team}, selon toi.` : `Ta saison ${YEAR}, selon toi.`),
+  );
 
   for (const { question, choice } of picks) {
     if (!question.kick || !question.head) continue;
-    const elements = choice.unit ? number(question.kick, question.head, choice.word, choice.unit, choice.line) : words(question.kick, question.head, choice.word, choice.line);
-    if (question.photo) deck.photo(`basket/${question.key}`, elements, question.photo);
-    else deck.add(`basket/${question.key}`, elements);
+    const art = question.art ?? "ball";
+    deck.add(
+      `basket/${question.key}`,
+      choice.unit ? figure(score(question.kick), question.head, choice.word, choice.unit, art, choice.line, flip()) : answer(score(question.kick), question.head, choice.word, art, choice.line, flip()),
+    );
   }
 
   const games = wholeNumber(v.games);
   const best = wholeNumber(v.best);
   if (games) {
-    deck.add("basket/games", number("La saison", "Tu as joué", formatNumber(games), games > 1 ? "matchs" : "match", "Et tu as tout donné. Enfin, presque tout.", "🏀"));
+    deck.add("basket/games", figure(score("La saison"), "Tu as joué", formatNumber(games), games > 1 ? "matchs" : "match", "ball", "Et tu as tout donné. Enfin, presque tout.", flip()));
     deck.fact("games", games > 1 ? "matchs joués" : "match joué", formatNumber(games), "🏀");
   }
   if (best) {
     const against = v.against.trim();
-    deck.add("basket/best", number("Match de l'année", "Ton record", formatNumber(best), best > 1 ? "points" : "point", against ? `Contre ${against}. Ils s'en souviennent encore.` : "En un seul match. Tu en parles encore.", "🔥"));
+    deck.add(
+      "basket/best",
+      figure(score("Match de l'année"), "Ton record", formatNumber(best), best > 1 ? "points" : "point", "trophy", against ? `Contre ${against}. Ils s'en souviennent encore.` : "En un seul match. Tu en parles encore.", flip()),
+    );
     deck.fact("best", "points, ton record", formatNumber(best), "🔥");
   }
 
   const { profile } = result;
-  deck.add(
-    "basket/profile",
-    present([
-      kicker("Ton profil"),
-      headline("Cette année, tu es"),
-      card(M, 720, INNER, 600, "$accent", "out"),
-      sticker(`emoji:${profile.emoji}`, CANVAS_W / 2 - 130, 780, 260),
-      big(profile.title, 1100, 150, "$accentInk", M + 60, INNER - 120),
-      body(profile.line),
-    ]),
-    5000,
-  );
+  deck.add("basket/profile", profileSlide(score("Ton profil"), "Cette année, tu es", profile.emoji, profile.title, profile.line), 5000);
   deck.fact("profile", "ton profil", profile.title, profile.emoji);
 
-  deck.add(
-    "basket/card",
-    present([
-      kicker(`Ta carte ${YEAR}`),
-      headline("Tes notes"),
-      ...ratingRows(result.ratings),
-      body(`Note générale : ${result.overall} sur 99. Selon toi.`),
-    ]),
-    5000,
-  );
+  deck.add("basket/card", ratingsSlide(score(`Ta carte ${YEAR}`), "Tes notes", result.ratings, RATING_MAX, `Note générale : ${result.overall} sur 99. Selon toi.`), 5000);
   result.ratings.forEach((rating) => deck.fact(`rating.${rating.id}`, `${rating.label.toLowerCase()}, sur 99`, String(rating.value), "⭐"));
   deck.fact("overall", "note générale, sur 99", String(result.overall), "🏆");
 
-  deck.photo(
-    "basket/closing",
-    present([kicker(name), headline("Fais mieux.", 600, 230, 420), body("Envoie ta carte à un coéquipier. Pas d'accord avec tes notes ? Qu'il fasse les siennes.", 1240, 56, 380)]),
-    photos.court,
-  );
+  deck.add("basket/closing", farewell(score(name), "Fais mieux.", "Envoie ta carte à un coéquipier. Pas d'accord avec tes notes ? Qu'il fasse les siennes."));
 
   const now = new Date().toISOString();
   return {

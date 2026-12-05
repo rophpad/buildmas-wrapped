@@ -1,8 +1,9 @@
 "use client";
 
-import { ChartColumn, CheckCheck, Eye, Flower2, Heart, ImagePlus, Image as ImageIcon, LayoutTemplate, LoaderCircle, Lock, MessageCircle, Palette, Shapes, Shuffle, Sparkle, Star, Sun, Type, Waves, Zap, type LucideIcon } from "lucide-react";
+import { ChartColumn, CheckCheck, Eye, Flower2, Footprints, Goal, Hand, Heart, ImagePlus, Image as ImageIcon, LayoutTemplate, LoaderCircle, Lock, Megaphone, MessageCircle, Palette, Shapes, Shirt, Shuffle, Smile, Sparkle, Star, Sun, Timer, Trophy, Type, Volleyball, Waves, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { STICKERS } from "@/components/slide/SlideStage";
+import { emojiFiles } from "@/lib/emoji";
 import { uploadPhoto } from "@/lib/photos";
 import { factBlock, SLIDES, TEXT_PRESETS } from "@/lib/wrap/generate";
 import { addElements, cycleSentence, switchLayout, updateElement } from "@/lib/wrap/ops";
@@ -323,7 +324,7 @@ function PhotosPanel(props: PanelProps) {
 /* ---------------- Éléments ---------------- */
 
 const EMOJIS = ["❤️", "😂", "🥰", "🔥", "✨", "🎉", "🎁", "🎄", "⭐", "🌙", "☀️", "💬", "📱", "🏆", "👑", "💍", "🍾", "🥂", "🌸", "🦋", "🎶", "💯", "😎", "🙏"];
-const STICKER_ICONS: Record<string, LucideIcon> = { star: Star, sparkle: Sparkle, heart: Heart, burst: Sun, bubble: MessageCircle, squiggle: Waves, eyes: Eye, ticks: CheckCheck, flower: Flower2, bolt: Zap };
+const STICKER_ICONS: Record<string, LucideIcon> = { star: Star, sparkle: Sparkle, heart: Heart, burst: Sun, bubble: MessageCircle, squiggle: Waves, eyes: Eye, ticks: CheckCheck, flower: Flower2, bolt: Zap, ball: Volleyball, hoop: Goal, sneaker: Footprints, jersey: Shirt, hand: Hand, whistle: Megaphone, trophy: Trophy, stopwatch: Timer, smiley: Smile, spike: Sparkle };
 
 function DecoPanel(props: PanelProps) {
   const theme = getTheme(props.wrap.themeId);
@@ -387,7 +388,9 @@ function DecoPanel(props: PanelProps) {
         <div className="grid grid-cols-6 gap-1">
           {[...new Set([...theme.stickers.filter((s) => s.startsWith("emoji:")).map((s) => s.slice(6)), ...EMOJIS])].map((emoji) => (
             <button key={emoji} type="button" onClick={() => addSticker(`emoji:${emoji}`)} className="grid aspect-square place-items-center rounded-lg text-2xl transition-colors hover:bg-surface">
-              {emoji}
+              {/* The drawing the slide will show; the device's own emoji when the set lacks it. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/emoji/${emojiFiles(emoji)[0]}.svg`} alt={emoji} className="h-7 w-7" />
             </button>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
-import { Anton, Archivo_Black, Bricolage_Grotesque, Caveat, DM_Sans, Fredoka, Inter, JetBrains_Mono, Outfit, Playfair_Display, Unbounded } from "next/font/google";
+import { Anton, Antonio, Archivo_Black, Bowlby_One, Bricolage_Grotesque, Caveat, DM_Sans, Fredoka, Inter, JetBrains_Mono, Outfit, Playfair_Display, Unbounded } from "next/font/google";
 import "./globals.css";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
@@ -9,7 +9,9 @@ const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
 const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"] });
 const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"] });
 const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400" });
+const antonio = Antonio({ variable: "--font-antonio", subsets: ["latin"] });
 const archivo = Archivo_Black({ variable: "--font-archivo", subsets: ["latin"], weight: "400" });
+const bowlby = Bowlby_One({ variable: "--font-bowlby", subsets: ["latin"], weight: "400" });
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["700", "900"] });
@@ -35,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="fr"
-      className={`${dmSans.variable} ${inter.variable} ${outfit.variable} ${unbounded.variable} ${fredoka.variable} ${anton.variable} ${archivo.variable} ${bricolage.variable} ${caveat.variable} ${playfair.variable} ${mono.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${inter.variable} ${outfit.variable} ${unbounded.variable} ${fredoka.variable} ${anton.variable} ${antonio.variable} ${archivo.variable} ${bowlby.variable} ${bricolage.variable} ${caveat.variable} ${playfair.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         {children}

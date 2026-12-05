@@ -54,7 +54,7 @@ const SAMPLE_STATS: ChatStats = {
 
 export type SampleKind = "couple" | "basket" | ManualKind;
 
-const COUPLE_PHOTO = "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=900&q=70";
+const COUPLE_PHOTO = "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1200&q=80";
 
 /** A finished example of each kind of wrap, in its own style. */
 export function sampleWrap(kind: SampleKind = "couple", themeId?: string): Wrap {

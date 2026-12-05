@@ -20,6 +20,9 @@
 # production
 /build
 
+# vector emojis, copied from @twemoji/svg by scripts/emoji.mjs
+/public/emoji
+
 # misc
 .DS_Store
 *.pem
