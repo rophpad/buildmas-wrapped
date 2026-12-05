@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { insidePath } from "@/lib/server/magic-link";
 import { syncPayment } from "@/lib/server/payments";
-import { getSession, signIn } from "@/lib/server/session";
+import { getSession } from "@/lib/server/session";
 import { UUID } from "@/lib/server/validation";
 
 /** Chariow sends the buyer back here. The sale is checked with Chariow; the URL proves nothing. */
@@ -29,16 +29,17 @@ export async function GET(request: NextRequest) {
     redirect(waiting);
   }
 
-  // Only the browser that started this payment (or the account itself) is signed in.
+  // Coming back from Chariow signs no one in: the e-mail typed on the form proves
+  // nothing. A browser already signed in to the account goes on; any other opens
+  // the link e-mailed to the account.
   const session = await getSession();
-  const candidate = session.checkoutUserId ?? session.userId;
-  const mine = !!candidate && candidate === userId;
+  const mine = !!session.userId && session.userId === userId;
   // The create page the buyer left to get credits.
   const back = mine ? insidePath(session.checkoutReturn) : null;
   if (session.checkoutReturn) {
     delete session.checkoutReturn;
     await session.save();
   }
-  if (mine) await signIn(candidate);
+  if (!mine) redirect(`/paiement/recu?p=${encodeURIComponent(paymentId)}`);
   redirect(wrapId ? `/editeur/${wrapId}?paye=1` : (back ?? "/mes-wraps"));
 }

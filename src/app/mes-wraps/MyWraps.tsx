@@ -4,6 +4,7 @@ import { Copy, LayoutGrid, LoaderCircle, PencilLine, Plus, Trash2 } from "lucide
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LazySlide } from "@/components/slide/LazySlide";
+import { fingerprint } from "@/lib/wrap/fingerprint";
 import { deleteLocalWrap, listLocalWraps, saveLocalWrap } from "@/lib/wrap/local-store";
 import { uid, type Wrap } from "@/lib/wrap/types";
 
@@ -46,7 +47,14 @@ export function MyWraps() {
     const copy: Wrap = { ...wrap, id: crypto.randomUUID(), title: `${wrap.title} (copie)`, slides: wrap.slides.map((s) => ({ ...s, id: uid("s") })), updatedAt: new Date().toISOString(), hideCredit: false };
     await saveLocalWrap(copy);
     // The copy of a wrap this account has spent a credit on is complete too; nothing happens when it was not.
-    void fetch(`/api/wraps/${copy.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from: wrap.id }) }).catch(() => {});
+    // The original is shown to the server first, so a credit spent before fingerprints were kept learns its data.
+    try {
+      const print = await fingerprint(wrap);
+      await fetch(`/api/wraps/${wrap.id}?f=${print}`, { cache: "no-store" });
+      await fetch(`/api/wraps/${copy.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from: wrap.id, fingerprint: print }) });
+    } catch {
+      // Offline: the copy opens with its first slides.
+    }
     void refresh();
   }
 

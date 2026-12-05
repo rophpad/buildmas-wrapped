@@ -7,7 +7,7 @@ import { findPack } from "@/lib/pricing";
 import { PHONE_COUNTRIES } from "@/lib/server/config";
 import { insidePath } from "@/lib/server/magic-link";
 import { createCheckout } from "@/lib/server/payments";
-import { getSession, signIn } from "@/lib/server/session";
+import { getSession } from "@/lib/server/session";
 import { type FormState, normalizeEmail, UUID } from "@/lib/server/validation";
 import { canEditWrap, findWrap } from "@/lib/server/wraps";
 
@@ -49,12 +49,13 @@ export async function startCheckout(_state: FormState, formData: FormData): Prom
     if (outcome.kind === "missing") return { error: "Wrap introuvable." };
     if (outcome.kind === "other_account") return { error: "Ce Wrap appartient à un autre compte. Connectez-vous avec la bonne adresse." };
     if (outcome.kind === "already_purchased") return { error: "Le paiement n'a pas pu démarrer pour cette adresse. Écrivez-nous pour acheter des crédits." };
+    // The e-mail typed here proves nothing: only a browser already signed in to
+    // that account goes on with the credits. Anyone else opens the link e-mailed to it.
+    const session = await getSession();
+    const mine = session.userId === outcome.userId;
     if (outcome.kind === "paid") {
-      await signIn(outcome.userId);
-      destination = wrapId ? `/editeur/${wrapId}?paye=1` : (back ?? "/mes-wraps");
+      destination = !mine ? `/paiement/recu?p=${outcome.paymentId}` : wrapId ? `/editeur/${wrapId}?paye=1` : (back ?? "/mes-wraps");
     } else {
-      const session = await getSession();
-      session.checkoutUserId = outcome.userId;
       if (back && !wrapId) session.checkoutReturn = back;
       else delete session.checkoutReturn;
       await session.save();

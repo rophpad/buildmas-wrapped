@@ -83,6 +83,8 @@ export const creditEvents = pgTable(
     reason: text("reason").notNull(),
     wrapId: uuid("wrap_id"),
     paymentId: uuid("payment_id"),
+    /** For a wrap opened with a credit: the digest of the data it was made from (see lib/wrap/fingerprint.ts). */
+    fingerprint: text("fingerprint"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique("credit_events_wrap_reason").on(table.wrapId, table.reason)],

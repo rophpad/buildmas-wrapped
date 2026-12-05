@@ -1,8 +1,9 @@
 "use client";
 
 import { EyeOff, Lock, Plus } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { LazySlide } from "@/components/slide/LazySlide";
+import { maskSlide } from "@/lib/wrap/ops";
 import type { Slide, Wrap } from "@/lib/wrap/types";
 
 const THUMB_W = 64;
@@ -28,6 +29,8 @@ export function SlideStrip({ wrap, currentId, onSelect, onMove, onAdd, lockedFro
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const thumbWrap = { themeId: wrap.themeId, data: wrap.data };
+  // Locked slides are drawn without their content: only their blurred layout shows.
+  const drawn = useMemo(() => wrap.slides.map((slide, i) => (lockedFrom !== undefined && i >= lockedFrom ? maskSlide(slide) : slide)), [wrap.slides, lockedFrom]);
 
   return (
     <div className="no-scrollbar flex items-start gap-3 overflow-x-auto px-4 py-2.5">
@@ -60,7 +63,7 @@ export function SlideStrip({ wrap, currentId, onSelect, onMove, onAdd, lockedFro
             style={{ width: THUMB_W, height: Math.round(THUMB_W * (16 / 9)) }}
           >
             <div className={`pointer-events-none ${locked && i >= lockedFrom ? "scale-110 blur-[5px]" : ""}`}>
-              <Thumb wrap={thumbWrap} slide={slide} />
+              <Thumb wrap={thumbWrap} slide={drawn[i]} />
             </div>
             {locked && i >= lockedFrom && (
               <span className="absolute inset-0 grid place-items-center bg-ink/20 text-white">

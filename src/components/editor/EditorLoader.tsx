@@ -3,6 +3,7 @@
 import { FileQuestion, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { fingerprint } from "@/lib/wrap/fingerprint";
 import { getLocalWrap, saveLocalWrap } from "@/lib/wrap/local-store";
 import type { Wrap } from "@/lib/wrap/types";
 import { Editor, type ServerState } from "./Editor";
@@ -20,7 +21,8 @@ export function EditorLoader({ params }: { params: Promise<{ id: string }> }) {
       let server: ServerState = { exists: false, paid: false, subscribedUntil: null, signedIn: false, credits: 0, full: false, unlocked: [], canEdit: true, shareUrl: null };
       let remote: Wrap | null = null;
       try {
-        const response = await fetch(`/api/wraps/${id}`, { cache: "no-store" });
+        const query = local ? `?f=${await fingerprint(local)}` : "";
+        const response = await fetch(`/api/wraps/${id}${query}`, { cache: "no-store" });
         if (response.ok) {
           const json = (await response.json()) as ServerState & { document: Wrap | null };
           server = { exists: json.exists, paid: json.paid, subscribedUntil: json.subscribedUntil ?? null, signedIn: !!json.signedIn, credits: json.credits ?? 0, full: !!json.full, unlocked: json.unlocked ?? [], canEdit: json.canEdit, shareUrl: json.shareUrl };

@@ -26,7 +26,7 @@ export type CheckoutDetails = {
 };
 
 export type CheckoutOutcome =
-  | { kind: "paid"; userId: string }
+  | { kind: "paid"; userId: string; paymentId: string }
   | { kind: "redirect"; userId: string; url: string }
   | { kind: "missing" }
   | { kind: "other_account" }
@@ -86,7 +86,7 @@ export async function createCheckout(details: CheckoutDetails): Promise<Checkout
       .insert(payments)
       .values({ ...row, chariowSaleId: `${DEV_SALE_PREFIX}${randomBytes(6).toString("hex")}` });
     await complete(paymentId);
-    return { kind: "paid", userId: user.id };
+    return { kind: "paid", userId: user.id, paymentId };
   }
 
   const checkout = await initCheckout({
@@ -110,7 +110,7 @@ export async function createCheckout(details: CheckoutDetails): Promise<Checkout
 
   if (checkout.step === "completed") {
     await complete(paymentId);
-    return { kind: "paid", userId: user.id };
+    return { kind: "paid", userId: user.id, paymentId };
   }
   return { kind: "redirect", userId: user.id, url: checkout.checkoutUrl };
 }

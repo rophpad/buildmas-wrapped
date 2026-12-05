@@ -1,4 +1,5 @@
 import { needsOpening } from "@/lib/pricing";
+import { fingerprint } from "./fingerprint";
 import { saveLocalWrap } from "./local-store";
 import type { Wrap } from "./types";
 
@@ -12,8 +13,8 @@ export async function saveNewWrap(wrap: Wrap) {
   await saveLocalWrap(wrap);
   if (!needsOpening(wrap.slides.length)) return;
   try {
-    // Only the wrap's id is sent.
-    await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    // Only the wrap's id and the digest of its data are sent.
+    await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fingerprint: await fingerprint(wrap) }) });
   } catch {
     // Offline: the wrap is on the device, the credit can be spent from the editor.
   }

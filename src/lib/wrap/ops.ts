@@ -132,3 +132,31 @@ export function restyle(wrap: Wrap, styleId: string): Wrap {
   const added = wrap.slides.filter((s) => !kept.has(base(s)) && !s.templateId.startsWith("awards/"));
   return { ...wrap, style: fresh.style, themeId: fresh.themeId, slides: [...slides, ...added], updatedAt: new Date().toISOString() };
 }
+
+const FILLER = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor";
+
+/**
+ * A locked slide as it is drawn under its blur: the same layout, with none of
+ * its content. Words become filler of the same length, figures become zeros,
+ * emojis all the same one, photos and charts are left out, so the real slide is never on screen to be
+ * unblurred.
+ */
+export function maskSlide(slide: Slide): Slide {
+  let at = 0;
+  const filler = (value: string) =>
+    value.replace(/\p{L}|\p{N}/gu, (ch) => {
+      if (/\p{N}/u.test(ch)) return "0";
+      let letter = FILLER[at++ % FILLER.length];
+      if (letter === " ") letter = FILLER[at++ % FILLER.length];
+      return ch === ch.toLowerCase() ? letter : letter.toUpperCase();
+    });
+  const elements = slide.elements.flatMap((el): Element[] => {
+    if (el.kind === "text") return [{ ...el, text: filler(el.text), sentence: undefined }];
+    if (el.kind === "image") return [{ ...el, url: "" }];
+    if (el.kind === "chart") return [];
+    // An emoji can be content (the favourite ones): all of them become the same one.
+    if (el.kind === "sticker" && el.stickerId.startsWith("emoji:")) return [{ ...el, stickerId: "emoji:💬" }];
+    return [el];
+  });
+  return { ...slide, background: { ...slide.background, imageUrl: undefined }, elements };
+}

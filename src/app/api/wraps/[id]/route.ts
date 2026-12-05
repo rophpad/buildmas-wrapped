@@ -3,10 +3,11 @@ import { wraps } from "@/db/schema";
 import { db } from "@/lib/server/db";
 import { canEditWrap, findWrap, stateFor, upsertWrap, validateDocument } from "@/lib/server/wraps";
 
-export async function GET(_request: Request, ctx: RouteContext<"/api/wraps/[id]">) {
+/** What the server knows of a wrap. `f`: the fingerprint of the wrap the browser has. */
+export async function GET(request: Request, ctx: RouteContext<"/api/wraps/[id]">) {
   const { id } = await ctx.params;
   const row = await findWrap(id);
-  const state = await stateFor(row, id);
+  const state = await stateFor(row, id, new URL(request.url).searchParams.get("f") ?? undefined);
   return Response.json({ ...state, document: row && state.canEdit ? row.document : null });
 }
 

@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { creditEvents, users } from "@/db/schema";
 import { CREDIT_COSTS, type ExportFormat } from "@/lib/pricing";
 import { db } from "./db";
@@ -47,23 +47,49 @@ export async function addCredits(userId: string, amount: number, reason: "pack" 
   return credits;
 }
 
-/** Whether this account has opened the wrap in full (every slide visible). */
-export async function hasOpened(user: User | null, wrapId: string) {
+/** The credit that opened a wrap, by whichever account. */
+async function openingOf(wrapId: string) {
+  const [event] = await db()
+    .select({ id: creditEvents.id, userId: creditEvents.userId, fingerprint: creditEvents.fingerprint })
+    .from(creditEvents)
+    .where(and(eq(creditEvents.wrapId, wrapId), eq(creditEvents.reason, "wrap")))
+    .limit(1);
+  return event ?? null;
+}
+
+/**
+ * Whether the wrap the browser has (its `fingerprint`) is the one the credit
+ * opened. A credit spent before fingerprints were kept takes the first one
+ * shown. Without a fingerprint to compare, nothing matches once one is kept.
+ */
+async function sameWrap(event: { id: string; fingerprint: string | null }, fingerprint: string | undefined) {
+  if (event.fingerprint) return event.fingerprint === fingerprint;
+  if (fingerprint) await db().update(creditEvents).set({ fingerprint }).where(and(eq(creditEvents.id, event.id), isNull(creditEvents.fingerprint)));
+  return true;
+}
+
+/**
+ * Whether a wrap may carry this data: false when a credit opened that wrap id
+ * for other data (someone pasted the id of an open wrap onto another one).
+ */
+export async function fitsWrap(wrapId: string, fingerprint: string | undefined) {
+  const event = await openingOf(wrapId);
+  return !event || (await sameWrap(event, fingerprint));
+}
+
+/** Whether this account has opened this wrap in full (every slide visible): this id, with this data. */
+export async function hasOpened(user: User | null, wrapId: string, fingerprint?: string) {
   if (!user) return false;
   if (isSubscribed(user)) return true;
-  const [event] = await db()
-    .select({ id: creditEvents.id })
-    .from(creditEvents)
-    .where(and(eq(creditEvents.wrapId, wrapId), eq(creditEvents.reason, "wrap"), eq(creditEvents.userId, user.id)))
-    .limit(1);
-  return !!event;
+  const event = await openingOf(wrapId);
+  return !!event && event.userId === user.id && (await sameWrap(event, fingerprint));
 }
 
 export type WrapOpen =
   /** `charged`: credits taken just now (0 when it was already open, or copied from an open wrap). */
   | { kind: "ok"; charged: number; credits: number }
   | { kind: "no_credits"; credits: number }
-  /** This wrap id was already opened by another account. */
+  /** This wrap id was already opened by another account, or for other data. */
   | { kind: "taken" };
 
 /**
@@ -72,17 +98,15 @@ export type WrapOpen =
  * for the same wrap costs nothing, and neither does the copy of a wrap the
  * account has already opened (`from`).
  */
-export async function openWrap(user: User, wrapId: string, from?: string): Promise<WrapOpen> {
-  const [known] = await db()
-    .select({ userId: creditEvents.userId })
-    .from(creditEvents)
-    .where(and(eq(creditEvents.wrapId, wrapId), eq(creditEvents.reason, "wrap")))
-    .limit(1);
-  if (known) return known.userId === user.id ? { kind: "ok", charged: 0, credits: user.credits } : { kind: "taken" };
+export async function openWrap(user: User, wrapId: string, fingerprint: string, from?: string): Promise<WrapOpen> {
+  const known = await openingOf(wrapId);
+  if (known) return known.userId === user.id && (await sameWrap(known, fingerprint)) ? { kind: "ok", charged: 0, credits: user.credits } : { kind: "taken" };
 
-  const copy = !!from && from !== wrapId && (await hasOpened(user, from));
+  // A copy is free only when it is made from the same data as the open wrap.
+  const original = from && from !== wrapId ? await openingOf(from) : null;
+  const copy = !!original && original.userId === user.id && original.fingerprint === fingerprint;
   if (copy || isSubscribed(user)) {
-    await db().insert(creditEvents).values({ userId: user.id, delta: 0, reason: "wrap", wrapId }).onConflictDoNothing();
+    await db().insert(creditEvents).values({ userId: user.id, delta: 0, reason: "wrap", wrapId, fingerprint }).onConflictDoNothing();
     return { kind: "ok", charged: 0, credits: user.credits };
   }
   // A copy that is not open yet is only made here when asked for on its own, with a credit.
@@ -91,7 +115,7 @@ export async function openWrap(user: User, wrapId: string, from?: string): Promi
   const cost = CREDIT_COSTS.wrap;
   const left = await take(user.id, cost);
   if (left === null) return { kind: "no_credits", credits: user.credits };
-  const [event] = await db().insert(creditEvents).values({ userId: user.id, delta: -cost, reason: "wrap", wrapId }).onConflictDoNothing().returning({ id: creditEvents.id });
+  const [event] = await db().insert(creditEvents).values({ userId: user.id, delta: -cost, reason: "wrap", wrapId, fingerprint }).onConflictDoNothing().returning({ id: creditEvents.id });
   if (!event) {
     // The same wrap was opened by a request that ran at the same time: undo this one.
     await give(user.id, cost);

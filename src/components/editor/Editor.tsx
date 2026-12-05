@@ -8,9 +8,10 @@ import { StoryPlayer } from "@/components/player/StoryPlayer";
 import { LazySlide } from "@/components/slide/LazySlide";
 import { track } from "@/lib/analytics";
 import { CREDIT_COSTS, type ExportFormat, FREE_SLIDES, needsOpening } from "@/lib/pricing";
+import { fingerprint } from "@/lib/wrap/fingerprint";
 import { blankSlide } from "@/lib/wrap/generate";
 import { saveLocalWrap } from "@/lib/wrap/local-store";
-import { duplicateElement, duplicateSlide, insertSlide, moveSlide, removeElement, removeSlide, updateElement, updateSlide } from "@/lib/wrap/ops";
+import { duplicateElement, duplicateSlide, insertSlide, maskSlide, moveSlide, removeElement, removeSlide, updateElement, updateSlide } from "@/lib/wrap/ops";
 import type { Element, Wrap } from "@/lib/wrap/types";
 import { ContextBar } from "./ContextBar";
 import { ExportDialog } from "./ExportDialog";
@@ -78,6 +79,8 @@ export function Editor({ initial, server: initialServer }: Props) {
   // A wrap made without credits shows its first slides: the others are blurred, and slides stay in place, until a credit is spent on it.
   const locked = !paid && !server.full && needsOpening(wrap.slides.length);
   const blurred = locked && slideIndex >= FREE_SLIDES;
+  // What a blurred slide shows: its layout without its content, so there is nothing to unblur.
+  const masked = useMemo(() => (blurred && slide ? maskSlide(slide) : null), [blurred, slide]);
   // The big watermark stays until an export of this wrap is paid for; then the small credit can be hidden.
   const opened = paid || server.unlocked.length > 0;
   const watermark = opened ? (wrap.hideCredit ? "none" : "credit") : "full";
@@ -92,7 +95,8 @@ export function Editor({ initial, server: initialServer }: Props) {
   // re-read what the server knows (credits, unlocked exports, share link) each time it appears.
   useEffect(() => {
     let alive = true;
-    fetch(`/api/wraps/${initial.id}`, { cache: "no-store" })
+    fingerprint(initial)
+      .then((print) => fetch(`/api/wraps/${initial.id}?f=${print}`, { cache: "no-store" }))
       .then((response) => (response.ok ? (response.json() as Promise<ServerState>) : null))
       .then((json) => {
         if (!alive) return;
@@ -218,7 +222,7 @@ export function Editor({ initial, server: initialServer }: Props) {
   async function openFull(): Promise<string | null> {
     await saveLocalWrap(wrap);
     try {
-      const response = await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const response = await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fingerprint: await fingerprint(wrap) }) });
       const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
       if (!response.ok || !json) {
         // The balance shown was out of date (credits spent elsewhere).
@@ -238,7 +242,7 @@ export function Editor({ initial, server: initialServer }: Props) {
   async function unlock(format: ExportFormat): Promise<string | null> {
     await saveLocalWrap(wrap);
     try {
-      const response = await fetch(`/api/wraps/${wrap.id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format, slides: wrap.slides.length }) });
+      const response = await fetch(`/api/wraps/${wrap.id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ format, slides: wrap.slides.length, fingerprint: await fingerprint(wrap) }) });
       const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
       if (!response.ok || !json) {
         // The balance shown was out of date (credits spent elsewhere).
@@ -412,7 +416,7 @@ export function Editor({ initial, server: initialServer }: Props) {
                     <>
                       {/* Blurred, and out of reach of clicks and of assistive tools. */}
                       <div className="pointer-events-none scale-110 select-none blur-lg" aria-hidden>
-                        <LazySlide wrap={wrap} slide={slide} width={canvasW} watermark="none" />
+                        <LazySlide wrap={wrap} slide={masked ?? slide} width={canvasW} watermark="none" />
                       </div>
                       <div className="absolute inset-0 grid place-items-center bg-ink/25 p-3">
                         <div className="w-full max-w-[17rem] rounded-2xl bg-white p-4 text-center shadow-float sm:p-5">

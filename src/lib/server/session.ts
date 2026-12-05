@@ -11,8 +11,6 @@ type SessionData = {
   userId: string;
   /** Wraps saved from this browser before sign-in: this browser may edit and pay for them. */
   draftIds: string[];
-  /** Buyer who started a payment in this browser, signed in once it is confirmed. */
-  checkoutUserId: string;
   /** Where that buyer was before paying (a create page, an editor), to send them back there. */
   checkoutReturn: string;
   /** When the cookie was last renewed (ms). */
@@ -45,7 +43,6 @@ export async function signIn(userId: string) {
   const session = await getSession();
   session.userId = userId;
   session.renewedAt = Date.now();
-  delete session.checkoutUserId;
   await session.save();
 }
 

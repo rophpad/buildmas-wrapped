@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { wraps } from "@/db/schema";
+import { FINGERPRINT, fingerprint } from "@/lib/wrap/fingerprint";
 import type { Gift, Wrap } from "@/lib/wrap/types";
 import { appUrl, MAX_DOCUMENT_BYTES } from "./config";
-import { accountState, hasOpened, unlockedFormats } from "./credits";
+import { accountState, fitsWrap, hasOpened, unlockedFormats } from "./credits";
 import { db } from "./db";
 import { currentUser, getSession, rememberDraft } from "./session";
 import { UUID } from "./validation";
@@ -35,18 +36,22 @@ export function shareUrl(row: Pick<WrapRow, "shareId" | "shareEnabled">) {
  * is open without spending any.
  *
  * `id`: the wrap asked about. Its slides are normally only on the device: a
- * wrap has a row here once it has a share link.
+ * wrap has a row here once it has a share link. `print`: the fingerprint of the
+ * wrap the browser has (lib/wrap/fingerprint.ts). Credits spent on a wrap id
+ * count only for the data they were spent on.
  */
-export async function stateFor(row: WrapRow | null, id?: string) {
+export async function stateFor(row: WrapRow | null, id?: string, print?: string) {
   const user = await currentUser();
   const { signedIn, credits, subscribed, subscribedUntil } = accountState(user);
   const wrapId = row?.id ?? id;
-  const full = wrapId ? await hasOpened(user, wrapId) : subscribed;
-  const bought = wrapId ? await unlockedFormats(user, wrapId) : [];
+  const mark = print && FINGERPRINT.test(print) ? print : row ? await fingerprint(row.document) : undefined;
+  const fits = wrapId ? await fitsWrap(wrapId, mark) : true;
+  const full = wrapId ? fits && (await hasOpened(user, wrapId, mark)) : subscribed;
+  const bought = wrapId && fits ? await unlockedFormats(user, wrapId) : [];
   if (!row) return { exists: false, paid: subscribed, subscribedUntil, signedIn, credits, full, unlocked: bought, canEdit: true, shareUrl: null };
   const canEdit = await canEditWrap(row);
   // Formats opened before they were recorded per account are on the row itself.
-  const unlocked = canEdit ? [...new Set([...row.unlocked, ...bought])] : [];
+  const unlocked = canEdit && fits ? [...new Set([...row.unlocked, ...bought])] : [];
   return { exists: true, paid: canEdit && subscribed, subscribedUntil, signedIn, credits, full: canEdit && full, unlocked, canEdit, shareUrl: canEdit ? shareUrl(row) : null };
 }
 
@@ -61,8 +66,12 @@ export function validateDocument(value: unknown, id?: string): Wrap | null {
   return { ...doc, title: String(doc.title ?? "Mon Wrap").slice(0, 80) };
 }
 
-/** Creates or updates a wrap. Returns null when this browser may not touch it. */
+/**
+ * Creates or updates a wrap. Returns null when this browser may not touch it,
+ * or when the wrap id was opened with a credit for other data.
+ */
 export async function upsertWrap(doc: Wrap) {
+  if (!(await fitsWrap(doc.id, await fingerprint(doc)))) return null;
   const session = await getSession();
   const existing = await findWrap(doc.id);
   const now = new Date();
