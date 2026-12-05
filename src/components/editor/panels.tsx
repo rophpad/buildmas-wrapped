@@ -5,8 +5,10 @@ import { useRef, useState } from "react";
 import { STICKERS } from "@/components/slide/SlideStage";
 import { emojiFiles } from "@/lib/emoji";
 import { uploadPhoto } from "@/lib/photos";
-import { factBlock, SLIDES, TEXT_PRESETS } from "@/lib/wrap/generate";
-import { addElements, cycleSentence, switchLayout, updateElement } from "@/lib/wrap/ops";
+import { factBlock, layoutsFor, TEXT_PRESETS } from "@/lib/wrap/generate";
+import { addElements, cycleSentence, restyle, switchLayout, updateElement } from "@/lib/wrap/ops";
+import { styleOf, stylesFor } from "@/lib/wrap/styles";
+import { StylePicker } from "@/components/create/StylePicker";
 import { getTheme, swatchFor, THEMES } from "@/lib/wrap/themes";
 import { CANVAS_W, type ChartKind, type Element, type Slide, uid, type Wrap } from "@/lib/wrap/types";
 
@@ -66,15 +68,15 @@ const tile = "rounded-xl bg-surface transition-colors hover:bg-brand-soft hover:
 function TemplatesPanel(props: PanelProps) {
   const { wrap, slide, apply } = props;
   const [base, layout] = slide.templateId.split("/");
-  const def = SLIDES[base];
+  const layouts = layoutsFor(wrap, base);
   const theme = getTheme(wrap.themeId);
   return (
     <div className="flex flex-col gap-6">
       <div>
         <PanelTitle>Mise en page de cette slide</PanelTitle>
-        {def && Object.keys(def.layouts).length > 1 ? (
+        {layouts.length > 1 ? (
           <div className="grid grid-cols-2 gap-2">
-            {Object.entries(def.layouts).map(([key, l]) => (
+            {layouts.map(([key, l]) => (
               <button
                 key={key}
                 type="button"
@@ -141,10 +143,47 @@ function TemplatesPanel(props: PanelProps) {
 
 /* ---------------- Thèmes ---------------- */
 
+function StyleSection({ wrap, apply }: Pick<PanelProps, "wrap" | "apply">) {
+  const styles = stylesFor(wrap.type);
+  const current = styleOf(wrap);
+  const [asked, setAsked] = useState<string | null>(null);
+  if (styles.length < 2 || !wrap.stats) return null;
+  const wanted = styles.find((s) => s.id === asked);
+  return (
+    <div className="mb-8">
+      <PanelTitle>Style du Wrap</PanelTitle>
+      <StylePicker styles={styles} value={asked ?? current} onChange={(id) => setAsked(id === current ? null : id)} compact />
+      {wanted ? (
+        <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+          <p className="text-muted">Les slides sont refaites en style {wanted.name}. Vos photos et vos slides masquées sont gardées, les textes reviennent à l&apos;original.</p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              className="btn btn-primary px-3 py-2 text-sm"
+              onClick={() => {
+                apply((w) => restyle(w, wanted.id));
+                setAsked(null);
+              }}
+            >
+              Passer en {wanted.name}
+            </button>
+            <button type="button" className="btn btn-secondary px-3 py-2 text-sm" onClick={() => setAsked(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted">{styles.find((s) => s.id === current)?.hint}</p>
+      )}
+    </div>
+  );
+}
+
 function ThemesPanel({ wrap, apply }: PanelProps) {
   return (
     <div>
-      <PanelTitle>Un thème restyle tout le Wrap</PanelTitle>
+      <StyleSection wrap={wrap} apply={apply} />
+      <PanelTitle>Un thème change les couleurs et les polices</PanelTitle>
       <div className="grid grid-cols-2 gap-3">
         {THEMES.map((theme) => {
           const active = wrap.themeId === theme.id;

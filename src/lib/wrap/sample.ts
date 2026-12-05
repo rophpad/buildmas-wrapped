@@ -57,7 +57,7 @@ export type SampleKind = "couple" | "basket" | ManualKind;
 const COUPLE_PHOTO = "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1200&q=80";
 
 /** A finished example of each kind of wrap, in its own style. */
-export function sampleWrap(kind: SampleKind = "couple", themeId?: string): Wrap {
+export function sampleWrap(kind: SampleKind = "couple", themeId?: string, style?: string): Wrap {
   if (kind === "basket") return generateBasketWrap({ id: "sample-basket", values: BASKET_SAMPLE, themeId });
   if (kind !== "couple") return generateManualWrap({ id: `sample-${kind}`, kind, values: FORMS[kind].sample, themeId });
   const wrap = generateWrap({
@@ -70,6 +70,7 @@ export function sampleWrap(kind: SampleKind = "couple", themeId?: string): Wrap 
       { id: "b", displayName: "Koffi" },
     ],
     themeId,
+    style,
   });
   // The cover's photo slot, filled.
   const cover = wrap.slides[0];

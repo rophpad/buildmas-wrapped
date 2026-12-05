@@ -1,70 +1,27 @@
-import { renderSentence, SENTENCES } from "@/content/sentences";
 import { dayName, formatDuration, formatNumber, hourLabel, MONTH_INITIALS, monthName } from "@/lib/format";
 import type { ChatStats, Counted, PersonStats } from "@/lib/stats/compute";
 import { big, body, card, chart, headline, hero, INNER, kicker, label, M, portrait, shape, slide, sticker, tag } from "./blocks";
+import { type Builder, byDesc, type GenContext, isGroup, nameOf, pair, sentence } from "./gen-context";
+import { NEON } from "./neon";
 import { assignProfiles } from "./profiles";
+import { RENDEZVOUS } from "./rendezvous";
+import { findStyle, styleOf } from "./styles";
 import { THEME_FOR_TYPE } from "./themes";
-import type { ColorValue, Element, Fact, Person, Slide, TextElement, Wrap, WrapType } from "./types";
+import type { ColorValue, Element, Fact, Person, Slide, Wrap } from "./types";
 
-/* ------------------------------------------------------------------ */
-/* Context                                                             */
-/* ------------------------------------------------------------------ */
+export type { GenContext } from "./gen-context";
 
-export type GenContext = {
-  wrapId: string;
-  type: WrapType;
-  title: string;
-  stats: ChatStats;
-  people: Person[];
-  year: string;
+type Layout = {
+  label: string;
+  build: Builder;
+  /** The style it belongs to (styles.ts); WhatsApp when left out. */
+  style?: string;
 };
-
-function hash(text: string) {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-/** Stable "random" variant index for a sentence, seeded by the wrap. */
-function seedIndex(ctx: GenContext, key: string) {
-  return hash(ctx.wrapId + key) % (SENTENCES[key]?.length ?? 1);
-}
-
-function nameOf(ctx: GenContext, id: string | null | undefined) {
-  return ctx.people.find((p) => p.id === id)?.displayName ?? "Quelqu'un";
-}
-
-function byDesc(people: PersonStats[], pick: (p: PersonStats) => number) {
-  return [...people].sort((a, b) => pick(b) - pick(a));
-}
-
-/* ------------------------------------------------------------------ */
-/* Slide builders                                                       */
-/* ------------------------------------------------------------------ */
-
-/** The sentence at the bottom of a slide; the editor can cycle its variants. */
-function sentence(ctx: GenContext, key: string, vars: Record<string, string | number>, y = 1430, size = 54, fitH = 290): TextElement {
-  const index = seedIndex(ctx, key);
-  return { ...body(renderSentence(key, index, vars), y, size, fitH), sentence: { key, index, vars } };
-}
-
-type Built = { elements: Element[]; durationMs?: number } | null;
-type Builder = (ctx: GenContext) => Built;
 
 type SlideDef = {
   label: string;
-  layouts: Record<string, { label: string; build: Builder }>;
+  layouts: Record<string, Layout>;
 };
-
-const isGroup = (ctx: GenContext) => ctx.type === "group";
-
-function pair(ctx: GenContext) {
-  const [a, b] = ctx.people;
-  return { a: a?.displayName ?? "A", b: b?.displayName ?? "B" };
-}
 
 /** A chart on a card. */
 const CARD = { y: 700, h: 680 };
@@ -682,6 +639,22 @@ export const SLIDES: Record<string, SlideDef> = {
   },
 };
 
+// The couple styles: one layout per slide, named after the style.
+for (const [style, label, builders] of [
+  ["rendezvous", "Rendez-vous", RENDEZVOUS],
+  ["neon", "Néon", NEON],
+] as const) {
+  for (const [base, build] of Object.entries(builders)) {
+    SLIDES[base].layouts[style] = { label, style, build: (ctx) => (ctx.type === "couple" ? build(ctx) : null) };
+  }
+}
+
+/** The layouts of a slide that fit the wrap's style, for the editor's "Mise en page". */
+export function layoutsFor(wrap: Pick<Wrap, "type" | "style">, base: string): [string, Layout][] {
+  const style = styleOf(wrap);
+  return Object.entries(SLIDES[base]?.layouts ?? {}).filter(([, layout]) => (layout.style ?? "whatsapp") === style);
+}
+
 /* ------------------------------------------------------------------ */
 /* Awards                                                               */
 /* ------------------------------------------------------------------ */
@@ -822,6 +795,8 @@ export function generateWrap(input: {
   stats: ChatStats;
   people: Person[];
   themeId?: string;
+  /** A couple style (styles.ts); group wraps have only the WhatsApp one. */
+  style?: string;
 }): Wrap {
   const now = new Date().toISOString();
   const ctx: GenContext = {
@@ -833,6 +808,8 @@ export function generateWrap(input: {
     year: input.stats.period.from.slice(0, 4),
   };
 
+  const style = input.type === "couple" ? findStyle("couple", input.style) : null;
+  const layout = style && style.id !== "whatsapp" ? `/${style.id}` : "";
   const slides: Slide[] = [];
   for (const base of ORDER[input.type]) {
     if (base === "AWARDS") {
@@ -847,7 +824,7 @@ export function generateWrap(input: {
       }
       continue;
     }
-    const built = buildSlide(ctx, base, slides.length);
+    const built = buildSlide(ctx, base + layout, slides.length);
     if (built) slides.push(built);
   }
 
@@ -856,7 +833,8 @@ export function generateWrap(input: {
     id: input.id,
     type: input.type,
     title: input.title,
-    themeId: input.themeId ?? THEME_FOR_TYPE[input.type],
+    themeId: input.themeId ?? style?.themeId ?? THEME_FOR_TYPE[input.type],
+    style: style?.id ?? "whatsapp",
     period: input.stats.period,
     people: input.people,
     stats: input.stats,

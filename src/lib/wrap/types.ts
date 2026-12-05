@@ -5,7 +5,7 @@ export const CANVAS_H = 1920;
 
 export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github" | "basket";
 
-export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono" | "antonio" | "bowlby";
+export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono" | "antonio" | "bowlby" | "onest" | "dosis";
 
 /**
  * Colors are either a hex value or a theme token ("$ink", "$bg", "$accent",
@@ -23,6 +23,8 @@ type Base = {
   rotation: number;
   /** Locked elements can't be selected or moved (template backgrounds). */
   locked?: boolean;
+  /** 0 to 1; fully opaque when left out. */
+  opacity?: number;
 };
 
 export type Sentence = { key: string; index: number; vars: Record<string, string | number> };
@@ -52,6 +54,8 @@ export type TextElement = Base & {
   /** Keeps the text on one line, shrinking it to the width. */
   oneLine?: boolean;
   weight?: "normal" | "bold";
+  /** A soft halo of this colour around the letters (or around the box, when there is one). */
+  glow?: ColorValue | null;
   /** A text built from a template sentence can cycle variants ("Une autre phrase"). */
   sentence?: Sentence;
 };
@@ -81,6 +85,10 @@ export type ShapeElement = Base & {
   fill: ColorValue;
   stroke?: ColorValue | null;
   radius?: number;
+  /** A second colour: the fill fades from `fill` (top left) to this one (bottom right). */
+  fill2?: ColorValue | null;
+  /** A soft halo of this colour around the shape. */
+  glow?: ColorValue | null;
   /** Kept for older drafts; shapes are flat now. */
   shadow?: boolean;
   /** Chat styles draw the card as a message bubble. */
@@ -102,7 +110,7 @@ export type ChartElement = Base & {
 
 export type Element = TextElement | ImageElement | StickerElement | ShapeElement | ChartElement;
 
-export type BackgroundPattern = "none" | "dots" | "rays" | "lines" | "snow" | "wax" | "grid" | "waves" | "chat" | "blobs" | "confetti" | "cells";
+export type BackgroundPattern = "none" | "dots" | "rays" | "lines" | "snow" | "wax" | "grid" | "waves" | "chat" | "blobs" | "confetti" | "cells" | "glow";
 
 export type Slide = {
   id: string;
@@ -130,6 +138,8 @@ export type Wrap = {
   type: WrapType;
   title: string;
   themeId: string;
+  /** The design its slides were laid out in (see styles.ts); its type's first style when left out. */
+  style?: string;
   period: { from: string; to: string };
   people: Person[];
   /** Computed numbers only: never message text (except top words kept on slides). */

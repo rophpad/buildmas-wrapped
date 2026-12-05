@@ -108,7 +108,7 @@ export default function SlideStage({
     >
       <Layer ref={layerRef} key={fontsVersion}>
         <Background slide={slide} ctx={ctx} />
-        <Chrome ctx={ctx} title={wrap.title ?? ""} watermark={watermark} />
+        {!ctx.theme.markOnTop && <Chrome ctx={ctx} title={wrap.title ?? ""} watermark={watermark} />}
         {slide.elements.map((el) => (
           <ElementNode
             key={el.id}
@@ -122,6 +122,7 @@ export default function SlideStage({
             setGuides={setGuides}
           />
         ))}
+        {ctx.theme.markOnTop && <Chrome ctx={ctx} title={wrap.title ?? ""} watermark={watermark} />}
         {editable && guides.v && <Line points={[CANVAS_W / 2, 0, CANVAS_W / 2, CANVAS_H]} stroke="#4DA3FF" strokeWidth={3} listening={false} />}
         {editable && guides.h && <Line points={[0, CANVAS_H / 2, CANVAS_W, CANVAS_H / 2]} stroke="#4DA3FF" strokeWidth={3} listening={false} />}
         {editable && (
@@ -182,6 +183,7 @@ function ElementNode({
       x={el.x}
       y={el.y}
       rotation={el.rotation}
+      opacity={el.opacity ?? 1}
       draggable={editable}
       listening={editable}
       onMouseDown={select}
@@ -330,6 +332,7 @@ function TextNode({ el, ctx }: { el: TextElement; ctx: Ctx }) {
   // Sent messages keep room for the blue ticks.
   const ticks = chat === "out" && size >= 60;
   const boxH = m.height + padding * 2 + (ticks ? 34 : 0);
+  const glow = el.glow ? { shadowColor: ctx.color(el.glow), shadowBlur: Math.max(24, size * 0.35), shadowOpacity: 0.85 } : {};
   return (
     <>
       {bg &&
@@ -338,7 +341,7 @@ function TextNode({ el, ctx }: { el: TextElement; ctx: Ctx }) {
         ) : (
           <>
             {el.outline && <Rect x={boxX + 7} y={11} width={boxW} height={boxH} cornerRadius={Math.min(el.radius ?? 44, boxH / 2)} fill={ctx.color(el.outline)} />}
-            <Rect x={boxX} y={0} width={boxW} height={boxH} cornerRadius={Math.min(el.radius ?? 44, boxH / 2)} fill={ctx.color(bg)} stroke={el.outline ? ctx.color(el.outline) : undefined} strokeWidth={6} />
+            <Rect x={boxX} y={0} width={boxW} height={boxH} cornerRadius={Math.min(el.radius ?? 44, boxH / 2)} fill={ctx.color(bg)} stroke={el.outline ? ctx.color(el.outline) : undefined} strokeWidth={6} {...glow} />
           </>
         ))}
       <Text
@@ -354,6 +357,7 @@ function TextNode({ el, ctx }: { el: TextElement; ctx: Ctx }) {
         lineHeight={lineHeight}
         letterSpacing={letterSpacing}
         wrap={el.oneLine ? "none" : "word"}
+        {...(bg ? {} : glow)}
       />
     </>
   );
@@ -408,19 +412,24 @@ function ShapeNode({ el, ctx }: { el: ShapeElement; ctx: Ctx }) {
   const fill = ctx.color(el.fill);
   const stroke = el.stroke ? ctx.color(el.stroke) : undefined;
   if (ctx.theme.look === "chat" && el.bubble && el.shape === "rect") return <Bubble w={el.w} h={el.h} fill={fill} side={el.bubble} ticks={el.bubble === "out"} />;
-  if (el.shape === "circle") {
-    const r = Math.min(el.w, el.h) / 2;
-    return <Circle x={r} y={r} radius={r} fill={fill} stroke={stroke} strokeWidth={6} />;
-  }
+  const r = Math.min(el.w, el.h) / 2;
+  const paint = {
+    fill,
+    stroke,
+    strokeWidth: 6,
+    ...(el.fill2
+      ? { fillLinearGradientStartPoint: el.shape === "circle" ? { x: -r, y: -r } : { x: 0, y: 0 }, fillLinearGradientEndPoint: el.shape === "circle" ? { x: r, y: r } : { x: el.w, y: el.h }, fillLinearGradientColorStops: [0, fill, 1, ctx.color(el.fill2)] }
+      : {}),
+    ...(el.glow ? { shadowColor: ctx.color(el.glow), shadowBlur: Math.max(30, Math.min(el.w, el.h) * 0.18), shadowOpacity: 0.75 } : {}),
+  };
+  if (el.shape === "circle") return <Circle x={r} y={r} radius={r} {...paint} />;
   if (el.shape === "arch" || el.shape === "blob") {
     const trace = el.shape === "arch" ? traceArch : traceBlob;
     return (
       <Shape
         width={el.w}
         height={el.h}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={6}
+        {...paint}
         sceneFunc={(c, shape) => {
           trace(c as unknown as Tracer, el.w, el.h);
           c.fillStrokeShape(shape);
@@ -428,7 +437,7 @@ function ShapeNode({ el, ctx }: { el: ShapeElement; ctx: Ctx }) {
       />
     );
   }
-  return <Rect width={el.w} height={el.h} cornerRadius={Math.min(el.radius ?? 0, el.w / 2, el.h / 2)} fill={fill} stroke={stroke} strokeWidth={6} />;
+  return <Rect width={el.w} height={el.h} cornerRadius={Math.min(el.radius ?? 0, el.w / 2, el.h / 2)} {...paint} />;
 }
 
 /* ---------------- Stickers ---------------- */
@@ -848,6 +857,13 @@ function Background({ slide, ctx }: { slide: Slide; ctx: Ctx }) {
   );
 }
 
+/** "#RRGGBB" with an alpha, for gradients. */
+function withAlpha(hex: string, alpha: number) {
+  const n = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
+  if (Number.isNaN(n)) return hex;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
 function seeded(seed: string) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (Math.imul(31, h) + seed.charCodeAt(i)) | 0;
@@ -906,6 +922,13 @@ function Pattern({ kind, ink, soft, accent, palette, seed }: { kind: string; ink
     } else if (kind === "blobs") {
       out.push(<Circle key="a" x={CANVAS_W * (0.75 + rand() * 0.25)} y={CANVAS_H * (0.02 + rand() * 0.12)} radius={360 + rand() * 80} fill={soft} opacity={0.14} />);
       out.push(<Circle key="b" x={CANVAS_W * (rand() * 0.2)} y={CANVAS_H * (0.9 + rand() * 0.1)} radius={420 + rand() * 80} fill={accent} opacity={0.16} />);
+    } else if (kind === "glow") {
+      // Light behind the slide, like a screen glowing in the dark.
+      const halo = (key: string, x: number, y: number, radius: number, color: string, strength: number) => (
+        <Circle key={key} x={x} y={y} radius={radius} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={radius} fillRadialGradientColorStops={[0, withAlpha(color, strength), 1, withAlpha(color, 0)]} />
+      );
+      out.push(halo("a", CANVAS_W * (0.3 + rand() * 0.4), CANVAS_H * 0.82, 1000, palette[0], 0.42));
+      out.push(halo("b", CANVAS_W * (rand() > 0.5 ? 0.95 : 0.05), CANVAS_H * (0.15 + rand() * 0.2), 700, palette[1], 0.22));
     } else if (kind === "confetti") {
       for (let i = 0; i < 46; i++) {
         out.push(<Rect key={i} x={rand() * CANVAS_W} y={rand() * CANVAS_H} width={18 + rand() * 20} height={10 + rand() * 8} cornerRadius={5} rotation={rand() * 180} fill={palette[i % palette.length]} opacity={0.75} />);
@@ -1013,6 +1036,22 @@ function Chrome({ ctx, title, watermark }: { ctx: Ctx; title: string; watermark:
 
   // The wrap's name as a small signature, like a brand mark at the foot of a poster.
   const mark = ctx.theme.uppercase ? title.toUpperCase() : title;
+  if (ctx.theme.markOnTop) {
+    const credit = watermark === "credit";
+    if (!title && !credit) return null;
+    const titleW = title ? measureText({ text: mark, family: display, weight: displayWeight, size: 34, width: 2000, lineHeight: 1, letterSpacing: 0 }, "none").maxLine : 0;
+    const creditW = credit ? measureText({ text: "fait avec wrapcraft", family: body, weight: "normal", size: 22, width: 2000, lineHeight: 1, letterSpacing: 1 }, "none").maxLine : 0;
+    const w = Math.min(CANVAS_W - 120, Math.max(titleW, creditW) + 88);
+    const h = title && credit ? 112 : 76;
+    const y = CANVAS_H - h - 44;
+    return (
+      <Group x={(CANVAS_W - w) / 2} y={y} listening={false}>
+        <Rect width={w} height={h} cornerRadius={h / 2} fill={ctx.color("$bg")} opacity={0.94} />
+        {title && <Text x={44} y={credit ? 20 : 21} width={w - 88} align="center" text={mark} fontFamily={display} fontStyle={displayWeight} fontSize={34} fill={ink} wrap="none" ellipsis />}
+        {credit && <Text x={44} y={title ? 66 : 27} width={w - 88} align="center" text="fait avec wrapcraft" fontFamily={body} fontSize={22} fill={ink} opacity={0.6} letterSpacing={1} />}
+      </Group>
+    );
+  }
   return (
     <Group listening={false}>
       {title && <Text x={90} y={1792} width={CANVAS_W - 180} align="center" text={mark} fontFamily={display} fontStyle={displayWeight} fontSize={38} fill={ink} wrap="none" ellipsis />}

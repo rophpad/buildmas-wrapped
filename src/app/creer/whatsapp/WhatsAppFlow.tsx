@@ -11,6 +11,8 @@ import { track } from "@/lib/analytics";
 import { formatNumber, initials } from "@/lib/format";
 import { generateWrap } from "@/lib/wrap/generate";
 import { saveNewWrap } from "@/lib/wrap/new-wrap";
+import { defaultStyle, stylesFor } from "@/lib/wrap/styles";
+import { StylePicker } from "@/components/create/StylePicker";
 import type { Person } from "@/lib/wrap/types";
 import type { DateOrder } from "@/lib/whatsapp/parse";
 import { useChatWorker, WorkerError } from "@/lib/whatsapp/use-chat-worker";
@@ -43,6 +45,7 @@ function Flow() {
   const [summary, setSummary] = useState<ChatSummary | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [groupName, setGroupName] = useState("");
+  const [style, setStyle] = useState(defaultStyle("couple").id);
   const [useInitials, setUseInitials] = useState(false);
   const [period, setPeriod] = useState({ from: `${YEAR}-01-01`, to: `${YEAR}-12-31` });
   const [loadingLine, setLoadingLine] = useState(0);
@@ -170,9 +173,9 @@ function Flow() {
       }
       const id = crypto.randomUUID();
       const title = type === "group" ? groupName.trim() || "Notre groupe" : people.map((p) => p.displayName).join(" & ");
-      const wrap = generateWrap({ id, type, title, stats, people });
+      const wrap = generateWrap({ id, type, title, stats, people, style: type === "couple" ? style : undefined });
       await saveNewWrap(wrap);
-      track("wrap_generated", { type, slides: wrap.slides.length });
+      track("wrap_generated", { type, slides: wrap.slides.length, style: wrap.style ?? "" });
       const wait = Math.max(0, 2600 - (Date.now() - started));
       setTimeout(() => router.push(`/editeur/${id}`), wait);
     } catch (e) {
@@ -396,6 +399,16 @@ function Flow() {
                   Remplacer les noms par des initiales
                 </label>
               </div>
+            )}
+
+            {type === "couple" && (
+              <>
+                <h2 className="mt-8 text-sm font-semibold">Style</h2>
+                <p className="mt-1 text-xs text-muted">Vous pourrez en changer dans l&apos;éditeur.</p>
+                <div className="mt-3">
+                  <StylePicker styles={stylesFor("couple")} value={style} onChange={setStyle} />
+                </div>
+              </>
             )}
 
             <h2 className="mt-8 text-sm font-semibold">Période</h2>

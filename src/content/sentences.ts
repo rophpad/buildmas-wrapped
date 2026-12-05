@@ -141,5 +141,7 @@ export function renderSentence(key: string, index: number, vars: Record<string, 
   const pool = SENTENCES[key];
   if (!pool?.length) return "";
   const template = pool[((index % pool.length) + pool.length) % pool.length];
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+  const text = template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+  // A capital to start, and French punctuation tied to its word so a line never starts with "!" or "?".
+  return (text.charAt(0).toLocaleUpperCase("fr") + text.slice(1)).replace(/(\d) (?=\d{3}\b)/g, "$1\u00A0").replace(/ ([!?:;»%])/g, "\u00A0$1").replace(/« /g, "«\u00A0");
 }

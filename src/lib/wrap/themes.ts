@@ -19,6 +19,8 @@ export type Theme = {
    * style); "code" draws a window title bar (the GitHub styles).
    */
   look: "flat" | "chat" | "code";
+  /** The signature at the foot is drawn over the slide, on a pill: for styles whose shapes run off the bottom edge. */
+  markOnTop?: boolean;
   fonts: { display: FontKey; body: FontKey };
   /** Headlines in capitals. */
   uppercase: boolean;
@@ -243,6 +245,41 @@ export const THEMES: Theme[] = [
     stickers: ["smiley", "spike", "star", "heart", "burst", "eyes"],
   },
   {
+    id: "rendezvous",
+    name: "Rendez-vous",
+    hint: "Crème et corail, pastilles penchées, formes douces",
+    look: "flat",
+    markOnTop: true,
+    fonts: { display: "onest", body: "onest" },
+    uppercase: false,
+    swatches: [
+      sw("#FFF8F1", "#161616", "#FF5A36", "#FFFFFF", "#FFFFFF", "#161616"),
+      sw("#FBD9EC", "#161616", "#FF5A36", "#FFFFFF", "#FFFFFF", "#161616"),
+      sw("#E6DCFB", "#161616", "#3D5BF5", "#FFFFFF", "#FFFFFF", "#161616"),
+      sw("#FFF8F1", "#161616", "#161616", "#FFFFFF", "#FFFFFF", "#161616"),
+    ],
+    palette: ["#FF5A36", "#F7A3D2", "#3D5BF5", "#FFD54A"],
+    pattern: "none",
+    stickers: ["heart", "emoji:💌", "emoji:🔗", "sparkle", "emoji:🧩", "star"],
+  },
+  {
+    id: "neon",
+    name: "Néon",
+    hint: "Nuit violette, lettres lumineuses, cartes en éventail",
+    look: "flat",
+    markOnTop: true,
+    fonts: { display: "dosis", body: "inter" },
+    uppercase: false,
+    swatches: [
+      sw("#14041F", "#E57CFF", "#A646EC", "#FFFFFF", "#2A0B3E", "#FFFFFF"),
+      sw("#0F0318", "#F28DFF", "#8F3BE6", "#FFFFFF", "#25093A", "#FFFFFF"),
+      sw("#1A0628", "#D36BFF", "#B44CF0", "#FFFFFF", "#300D47", "#FFFFFF"),
+    ],
+    palette: ["#B64DFF", "#FF5BD8", "#7B5CFF", "#FFB347"],
+    pattern: "glow",
+    stickers: ["emoji:💜", "emoji:😂", "emoji:🔥", "sparkle", "emoji:🎯", "star"],
+  },
+  {
     id: "noel",
     name: "Noël",
     hint: "Rouge, vert sapin, flocons",
@@ -293,7 +330,7 @@ export const THEMES: Theme[] = [
 
 /** Each kind of wrap starts in the style that matches where its data comes from. */
 export const THEME_FOR_TYPE: Record<WrapType, string> = {
-  couple: "whatsapp",
+  couple: "rendezvous",
   group: "whatsapp",
   custom: "studio",
   business: "enseigne",
@@ -357,6 +394,8 @@ export const FONTS: Record<FontKey, { label: string; cssVar: string; fallback: s
   playfair: { label: "Playfair", cssVar: "--font-playfair", fallback: "Georgia, serif", heavy: "900", regular: "700" },
   antonio: { label: "Antonio", cssVar: "--font-antonio", fallback: "Impact, sans-serif", heavy: "700", regular: "300" },
   bowlby: { label: "Bowlby One", cssVar: "--font-bowlby", fallback: "Arial Black, sans-serif", heavy: "400", regular: "400" },
+  onest: { label: "Onest", cssVar: "--font-onest", fallback: "system-ui, sans-serif", heavy: "800", regular: "500" },
+  dosis: { label: "Dosis", cssVar: "--font-dosis", fallback: "Arial Narrow, sans-serif", heavy: "800", regular: "600" },
   mono: { label: "JetBrains Mono", cssVar: "--font-jetbrains", fallback: "ui-monospace, Menlo, monospace", heavy: "800", regular: "500" },
 };
 

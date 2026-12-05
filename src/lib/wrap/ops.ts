@@ -1,4 +1,4 @@
-import { contextFor, buildSlide } from "./generate";
+import { buildSlide, contextFor, generateWrap } from "./generate";
 import { renderSentence, SENTENCES } from "@/content/sentences";
 import { type Element, type Slide, uid, type Wrap } from "./types";
 
@@ -102,4 +102,33 @@ export function cycleSentence(wrap: Wrap, slideId: string, elementId: string): W
     text: renderSentence(el.sentence.key, index, el.sentence.vars),
     sentence: { ...el.sentence, index },
   });
+}
+
+/**
+ * Lays the wrap out again in another style (its slides are rebuilt from its
+ * numbers). Hidden slides stay hidden, photos move to the new layout, slides
+ * added by hand are kept at the end; texts edited by hand go back to the
+ * template's.
+ */
+export function restyle(wrap: Wrap, styleId: string): Wrap {
+  if (!wrap.stats || (wrap.type !== "couple" && wrap.type !== "group")) return wrap;
+  const fresh = generateWrap({ id: wrap.id, type: wrap.type, title: wrap.title, stats: wrap.stats, people: wrap.people, style: styleId });
+  const base = (s: Slide) => s.templateId.split("/")[0];
+  const before = new Map(wrap.slides.map((s) => [base(s), s]));
+  const photosOf = (s: Slide) => s.elements.flatMap((e) => (e.kind === "image" && e.url ? [e.url] : []));
+  const fill = (s: Slide, photos: string[]) => ({ ...s, elements: s.elements.map((e) => (e.kind === "image" && !e.url && photos.length ? { ...e, url: photos.shift()! } : e)) });
+  const leftover: string[] = [];
+  let slides = fresh.slides.map((s) => {
+    const old = before.get(base(s));
+    if (!old) return s;
+    const photos = photosOf(old);
+    const filled = fill(s, photos);
+    leftover.push(...photos);
+    return { ...filled, id: old.id, hidden: old.hidden, durationMs: old.durationMs };
+  });
+  // A photo whose slide has no place for one in the new style goes to the next free place.
+  if (leftover.length) slides = slides.map((s) => fill(s, leftover));
+  const kept = new Set(fresh.slides.map(base));
+  const added = wrap.slides.filter((s) => !kept.has(base(s)) && !s.templateId.startsWith("awards/"));
+  return { ...wrap, style: fresh.style, themeId: fresh.themeId, slides: [...slides, ...added], updatedAt: new Date().toISOString() };
 }
