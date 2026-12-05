@@ -50,7 +50,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   },
   {
     type: "vibe",
-    title: "Mes années vibe coder",
+    title: "Mon année de vibe coding",
     pitch: "Tes projets faits avec l'IA, ceux qui vivent, ceux qui sont morts, tes clés leakées et ton ticket de caisse de l'année.",
     source: "Quiz en 10 questions",
     slides: "14 à 22 slides",

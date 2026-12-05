@@ -11,7 +11,7 @@ import { saveNewWrap } from "@/lib/wrap/new-wrap";
 import { emptyProject, emptyVibe, generateVibeWrap, MAX_PROJECTS, reasonsFor, VIBE_QUIZ, VIBE_STATUSES, type VibeProject, type VibeValues } from "@/lib/wrap/vibe";
 
 /*
- * "Mes années vibe coder" is made from a quiz: who you are, your projects
+ * "Mon année de vibe coding" is made from a quiz: who you are, your projects
  * (what each is for, how it is doing and why, picked from suggestions), then
  * one question per screen answered with one tap, then two optional figures.
  */
@@ -98,7 +98,7 @@ function Quiz() {
 
         {step === 0 && (
           <section className="mt-8">
-            <h1 className="display text-4xl sm:text-5xl">Mes années vibe coder</h1>
+            <h1 className="display text-4xl sm:text-5xl">Mon année de vibe coding</h1>
             <p className="mt-3 text-muted">Tes projets faits avec l&apos;IA, puis dix questions, un tap par réponse. On ne juge pas. Enfin, un peu.</p>
             <div className="panel mt-6 grid gap-4 p-5 sm:p-6">
               <label className="block">

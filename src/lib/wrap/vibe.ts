@@ -5,7 +5,7 @@ import { THEME_FOR_TYPE } from "./themes";
 import type { Wrap } from "./types";
 
 /*
- * "Mes années vibe coder": the year of someone who builds apps with AI. Made
+ * "Mon année de vibe coding": the year of someone who builds apps with AI. Made
  * from a quiz, like the basketball wrap: the projects of the year (what each
  * is for, how it is doing and why, picked from suggestions), then ten
  * questions answered with one tap ("Combien de clés API as-tu leakées ?").
@@ -17,7 +17,7 @@ import type { Wrap } from "./types";
  */
 
 const YEAR = 2026;
-export const VIBE_TITLE = "Mes années vibe coder";
+export const VIBE_TITLE = "Mon année de vibe coding";
 
 type ProfileId = "serial" | "pyromane" | "chuchoteur" | "collectionneur" | "rentable" | "artisan" | "localhost" | "pyjama";
 type GaugeId = "ship" | "securite" | "business" | "lucidite";
