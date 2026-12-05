@@ -100,9 +100,9 @@ export async function contributionCalendar(login: string, year: number, today = 
   if (token) {
     value = await viaGraphql(token, login, year, sameDayLastYear);
   } else {
-    const days = await scrape(login, `${year}-01-01`, `${year}-12-31`);
+    // Both years at once: two pages of GitHub, read side by side.
+    const [days, previous] = await Promise.all([scrape(login, `${year}-01-01`, `${year}-12-31`), scrape(login, `${year - 1}-01-01`, sameDayLastYear).catch(() => null)]);
     if (!days) return null;
-    const previous = await scrape(login, `${year - 1}-01-01`, sameDayLastYear).catch(() => null);
     value = {
       days: days.map((day) => ({ date: day.date, count: day.count })),
       total: days.reduce((sum, day) => sum + day.count, 0),

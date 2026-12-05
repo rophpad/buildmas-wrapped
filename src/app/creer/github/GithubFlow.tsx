@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { CreditNote, useCreateNote } from "@/components/create/CreditNote";
 import { FlowHeader } from "@/components/FlowHeader";
 import { track } from "@/lib/analytics";
-import { fetchAiSignals, fetchHistory, fetchRepo, fetchUser, GithubError, parseLogin, parseRepo, watchWaiting } from "@/lib/github/api";
+import { fetchAiSignals, fetchHistory, fetchRepo, fetchUser, GithubError, parseLogin, parseRepo, userRepos, watchWaiting } from "@/lib/github/api";
 import { devStats, repoStats, type DevStats } from "@/lib/github/stats";
 import { generateGithubWrap, type GithubMode, type GithubSource } from "@/lib/wrap/github";
 import { saveNewWrap } from "@/lib/wrap/new-wrap";
@@ -72,9 +72,20 @@ function Flow() {
 
   /** `depth`: a duel reads less of each account; the AI wrap also reads the years before and the latest repositories' files. */
   async function developer(input: string, today: string, depth: "light" | "full" | "ai"): Promise<DevStats> {
-    const data = await fetchUser(input, YEAR, depth === "light" ? { commitPages: 2, counts: false } : undefined);
+    const reading = fetchUser(input, YEAR, depth === "light" ? { commitPages: 2, counts: false } : undefined);
+    // Read while the account is: the years before need only its name, the files only its list of repositories.
+    const extras =
+      depth === "ai"
+        ? Promise.all([
+            fetchHistory(input, YEAR),
+            userRepos(input)
+              .then((repos) => fetchAiSignals(repos, YEAR))
+              .catch(() => null),
+          ])
+        : null;
+    const data = await reading;
     if (data.profile.organization) throw new FlowError(`@${data.profile.login} est une organisation. Indiquez un compte personnel, ou choisissez « Dépôt d'équipe ».`);
-    const [history, signals] = depth === "ai" ? await Promise.all([fetchHistory(data.profile.login, YEAR), fetchAiSignals(data.repos, YEAR)]) : [[], null];
+    const [history, signals] = extras ? await extras : [[], null];
     const dev = devStats(data, YEAR, today, { history, signals });
     if (dev.calendar.total === 0 && dev.commits.count === 0) throw new FlowError(`@${dev.login} n'a aucune activité publique en ${YEAR}.`);
     return dev;
@@ -93,9 +104,8 @@ function Flow() {
     const second = parseLogin(rival);
     if (!second) throw new FlowError("Indiquez le nom d'utilisateur de l'adversaire.");
     if (first.toLowerCase() === second.toLowerCase()) throw new FlowError("Un duel contre soi-même ? Indiquez deux comptes différents.");
-    // One after the other: GitHub allows few searches per minute.
-    const a = await developer(first, today, "light");
-    const b = await developer(second, today, "light");
+    // Side by side. Their searches still leave one after the other: GitHub allows few per minute.
+    const [a, b] = await Promise.all([developer(first, today, "light"), developer(second, today, "light")]);
     return { mode, a, b };
   }
 

@@ -136,8 +136,25 @@ async function pause(seconds: number) {
   waiting?.(null);
 }
 
+let searching: Promise<unknown> = Promise.resolve();
+
+/**
+ * Searches leave one at a time, whoever asks: two accounts read side by side
+ * (a duel) still send GitHub one search after the other, which is all its
+ * abuse protection accepts. Everything else is free to overlap.
+ */
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const turn = searching.then(task);
+  searching = turn.catch(() => undefined);
+  return turn;
+}
+
 /** `patient`: the wrap cannot be made without this read, so it may wait a minute for it. */
-async function get<T>(path: string, patient = true): Promise<T> {
+function get<T>(path: string, patient = true): Promise<T> {
+  return path.startsWith("/search/") ? inTurn(() => request<T>(path, patient)) : request<T>(path, patient);
+}
+
+async function request<T>(path: string, patient: boolean): Promise<T> {
   const search = path.startsWith("/search/");
   for (;;) {
     if (search) {
@@ -277,6 +294,25 @@ async function fetchCalendar(login: string, year: number): Promise<GhCalendar | 
   }
 }
 
+const repoLists = new Map<string, Promise<GhRepo[]>>();
+
+/** An account's own public repositories, latest push first (200 at most). Read once, for whoever needs them. */
+export function userRepos(input: string): Promise<GhRepo[]> {
+  const login = parseLogin(input);
+  if (!login) return Promise.reject(new GithubError("not_found"));
+  const key = login.toLowerCase();
+  const known = repoLists.get(key);
+  if (known) return known;
+  const page = (n: number) => `/users/${login}/repos?per_page=100&sort=pushed&type=owner${n > 1 ? `&page=${n}` : ""}`;
+  const list = get<RawRepo[]>(page(1))
+    // A full page: there may be more.
+    .then(async (first) => (first.length === 100 ? [...first, ...(await get<RawRepo[]>(page(2), false).catch(() => []))] : first))
+    .then((raw) => raw.map(toRepo));
+  repoLists.set(key, list);
+  list.catch(() => repoLists.delete(key));
+  return list;
+}
+
 const users = new Map<string, Promise<GhUserData>>();
 
 /**
@@ -292,6 +328,10 @@ export function fetchUser(input: string, year: number, budget: { commitPages: nu
   if (known) return known;
   const { from, to } = yearRange(year);
   const load = (async (): Promise<GhUserData> => {
+    // Whatever only needs the name leaves now, with the profile and not after it.
+    const reading = Promise.all([userRepos(login), fetchCalendar(login, year), searchCommits(`author:${login} author-date:${from}..${to}`, budget.commitPages)]);
+    // An account that does not exist fails here too: the profile's answer is the one reported.
+    reading.catch(() => undefined);
     const raw = await get<RawUser>(`/users/${login}`);
     const profile: GhProfile = {
       login: raw.login,
@@ -302,13 +342,7 @@ export function fetchUser(input: string, year: number, budget: { commitPages: nu
       createdAt: raw.created_at,
       organization: raw.type === "Organization",
     };
-    const [repos, calendar, found] = await Promise.all([
-      get<RawRepo[]>(`/users/${login}/repos?per_page=100&sort=pushed&type=owner`)
-        .then(async (list) => (raw.public_repos > 100 ? [...list, ...(await get<RawRepo[]>(`/users/${login}/repos?per_page=100&sort=pushed&type=owner&page=2`, false).catch(() => []))] : list))
-        .then((list) => list.map(toRepo)),
-      fetchCalendar(raw.login, year),
-      searchCommits(`author:${raw.login} author-date:${from}..${to}`, budget.commitPages),
-    ]);
+    const [repos, calendar, found] = await reading;
     const prs = await count(`author:${raw.login} type:pr created:${from}..${to}`);
     const mergedPrs = budget.counts ? await count(`author:${raw.login} type:pr is:merged merged:${from}..${to}`) : null;
     return { profile, repos, commits: found.commits, truncated: found.truncated, calendar, prs, mergedPrs };
@@ -365,7 +399,8 @@ const ENV_FILE = /^\.env(\.(local|production|prod|development|dev|staging|test))
 
 /**
  * Lists the root of the latest repositories worked on this year (one call
- * each, so only a few). Only file names are read, never their content.
+ * each, so only a few, all sent together). Only file names are read, never
+ * their content.
  */
 export async function fetchAiSignals(repos: GhRepo[], year: number, limit = 6): Promise<GhAiSignals | null> {
   const recent = repos.filter((repo) => !repo.fork && repo.pushedAt.startsWith(`${year}-`)).slice(0, limit);
@@ -374,15 +409,16 @@ export async function fetchAiSignals(repos: GhRepo[], year: number, limit = 6): 
   let agentRepos = 0;
   let envRepos = 0;
   let noReadme = 0;
-  for (const repo of recent) {
-    let names: { path: string; type: string }[];
-    try {
-      names = (await get<{ tree: { path: string; type: string }[] }>(`/repos/${repo.fullName}/git/trees/${encodeURIComponent(repo.defaultBranch)}`, false)).tree;
-    } catch (error) {
-      // GitHub's quota is used up: the others would fail too.
-      if (error instanceof GithubError && error.code === "rate_limit") break;
-      continue; // An empty repository has no tree.
-    }
+  const listings = await Promise.all(
+    recent.map((repo) =>
+      get<{ tree: { path: string; type: string }[] }>(`/repos/${repo.fullName}/git/trees/${encodeURIComponent(repo.defaultBranch)}`, false).then(
+        (listing) => listing.tree,
+        () => null, // An empty repository has no tree; a used-up quota answers nothing either.
+      ),
+    ),
+  );
+  for (const names of listings) {
+    if (!names) continue;
     checked += 1;
     const found = AGENT_FILES.filter((kind) => names.some((entry) => kind.match.test(entry.path)));
     for (const kind of found) kinds.set(kind.label, (kinds.get(kind.label) ?? 0) + 1);

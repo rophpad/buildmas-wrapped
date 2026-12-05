@@ -71,7 +71,10 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
     if (request.type === "parse" || request.type === "reparse") {
       const start = performance.now();
       if (request.type === "parse") rawText = extractText(request.buffer, request.fileName);
+      else if (!rawText) throw new Error("Aucune discussion chargée.");
       chat = parseChat(rawText, request.forcedOrder);
+      // The file's text is only read again to take its dates the other way round: otherwise it is let go (tens of MB).
+      if (request.type === "parse" && !chat.format.ambiguous) rawText = "";
       reply({ type: "parsed", summary: summarize(chat), ms: Math.round(performance.now() - start) });
     } else if (request.type === "stats") {
       if (!chat) throw new Error("Aucune discussion chargée.");

@@ -11,6 +11,7 @@ import {
   NOT_WORDS,
   STOP_WORDS,
 } from "./dictionaries";
+import { COMPLEX, Counter, DROP, foldTable, KEEP, Lexicon, letterTable, WORD_HASH, wordHash } from "./words";
 
 /** Who is who after the people check: sender index → person id, or null to exclude. */
 export type PeopleMapping = (string | null)[];
@@ -103,6 +104,7 @@ export type ChatStats = {
 };
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 const REPLY_CAP_MS = 12 * 60 * 60 * 1000;
 const SILENCE_MS = 6 * 60 * 60 * 1000;
 
@@ -110,36 +112,93 @@ export function dayKey(t: number) {
   return new Date(t).toISOString().slice(0, 10);
 }
 
+/** "YYYY-MM-DD" of a day counted from 1970-01-01. */
+function dayLabel(index: number) {
+  return dayKey(index * DAY_MS);
+}
+
 function parseDay(day: string) {
   const [y, m, d] = day.split("-").map(Number);
   return Date.UTC(y, m - 1, d);
 }
 
-function median(values: number[]) {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+/** Median of several lists read as one. */
+function median(...lists: number[][]) {
+  let size = 0;
+  for (const list of lists) size += list.length;
+  if (!size) return null;
+  // A typed array sorts numbers natively: no comparator called a million times.
+  const sorted = new Float64Array(size);
+  let at = 0;
+  for (const list of lists) {
+    sorted.set(list, at);
+    at += list.length;
+  }
+  sorted.sort();
+  const mid = size >> 1;
+  return size % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function top(map: Map<string, number>, n: number): Counted[] {
-  return [...map.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n)
-    .map(([label, value]) => ({ label, value }));
+/** A counter kept in a map: found once, then incremented in place. */
+type Tally = { n: number };
+
+function bump(map: Map<string, Tally>, key: string) {
+  const tally = map.get(key);
+  if (tally) tally.n++;
+  else map.set(key, { n: 1 });
 }
 
-function bump(map: Map<string, number>, key: string, by = 1) {
-  map.set(key, (map.get(key) ?? 0) + by);
+/**
+ * Offers one more candidate to a list of the n largest. The first offered wins
+ * a tie: what sorting everything would give, without sorting tens of thousands
+ * of words to keep ten.
+ */
+function offer(best: Counted[], n: number, label: string, value: number) {
+  if (best.length === n && value <= best[n - 1].value) return;
+  let at = best.length;
+  while (at > 0 && best[at - 1].value < value) at--;
+  best.splice(at, 0, { label, value });
+  if (best.length > n) best.pop();
+}
+
+function top(map: Map<string, Tally>, n: number): Counted[] {
+  const best: Counted[] = [];
+  for (const [label, tally] of map) offer(best, n, label, tally.n);
+  return best;
+}
+
+const NOT_ASCII = /[^\x00-\x7F]/;
+
+/** Removes accents from a lowercase text (é → e) and unifies apostrophes. */
+function unaccent(lower: string) {
+  // Plain ASCII has no accent and only one odd apostrophe: nothing to decompose.
+  if (!NOT_ASCII.test(lower)) return lower.includes("`") ? lower.replaceAll("`", "'") : lower;
+  // Character by character where each one can be settled alone ("é" → "e"): nearly every message.
+  const folds = foldTable();
+  let out = "";
+  let done = 0;
+  for (let i = 0; i < lower.length; i++) {
+    const fold = folds[lower.charCodeAt(i)];
+    if (fold === KEEP) continue;
+    if (fold === COMPLEX) return decompose(lower);
+    out += lower.slice(done, i);
+    if (fold !== DROP) out += String.fromCharCode(fold);
+    done = i + 1;
+  }
+  return done ? out + lower.slice(done) : lower;
+}
+
+/** The full method, for scripts where a character cannot be settled alone (Korean, stacked marks…). */
+function decompose(lower: string) {
+  return lower
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u2019\u2018`]/g, "'");
 }
 
 /** Lowercase without accents (é → e), apostrophes unified. */
 export function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[’‘`]/g, "'");
+  return unaccent(text.toLowerCase());
 }
 
 const EMOJI_RE =
@@ -162,9 +221,18 @@ function countOccurrences(haystack: string, needle: string) {
 
 const LOVE_NORMALIZED = LOVE_WORDS.map(normalize);
 const ILY_NORMALIZED = I_LOVE_YOU.map(normalize);
-const GOOD_NIGHT_NORMALIZED = GOOD_NIGHT.map(normalize);
+const GOOD_NIGHT_NORMALIZED = GOOD_NIGHT.map((phrase) => normalize(phrase).trim());
+
+/** One pass that tells whether any of the phrases is there at all: most messages have none. */
+function anyOf(phrases: string[]) {
+  return new RegExp(phrases.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"));
+}
+const LOVE_HINT = anyOf(LOVE_NORMALIZED);
+const ILY_HINT = anyOf(ILY_NORMALIZED);
+const GOOD_NIGHT_HINT = anyOf(GOOD_NIGHT_NORMALIZED);
 
 type Acc = {
+  id: string;
   messages: number;
   words: number;
   morningFirst: number;
@@ -180,9 +248,12 @@ type Acc = {
   love: number;
   goodNight: number;
   laughs: number;
-  emojis: Map<string, number>;
-  words_: Map<string, number>;
-  days: Set<string>;
+  emojis: Map<string, Tally>;
+  /** Counts per word, the word being its number in the chat's lexicon. */
+  words_: Counter;
+  /** Days counted from 1970-01-01. */
+  days: Set<number>;
+  lastDay: number;
   texts: number;
   emojiCount: number;
   questions: number;
@@ -197,8 +268,9 @@ type Acc = {
   restarts: number;
 };
 
-function emptyAcc(): Acc {
+function emptyAcc(id: string): Acc {
   return {
+    id,
     messages: 0,
     words: 0,
     morningFirst: 0,
@@ -215,8 +287,9 @@ function emptyAcc(): Acc {
     goodNight: 0,
     laughs: 0,
     emojis: new Map(),
-    words_: new Map(),
+    words_: new Counter(),
     days: new Set(),
+    lastDay: NaN,
     texts: 0,
     emojiCount: 0,
     questions: 0,
@@ -232,86 +305,106 @@ function emptyAcc(): Acc {
   };
 }
 
+/** What the whole chat shares while it is read: each word and each emoji is judged once. */
+type Shared = {
+  /** Every word of three letters or more, numbered in the order met. */
+  lexicon: Lexicon;
+  /** Per word number: 1 when it is a word to rank, and its count in the chat. */
+  ranked: number[];
+  totals: number[];
+  /** Every emoji as written → what it counts as, or null when it is not an emoji. */
+  emojiSeen: Map<string, { label: string; love: boolean; tally: Tally } | null>;
+  emojis: Map<string, Tally>;
+  /** The last text read, lowercase and without accents. */
+  normalized: string;
+};
+
 /** Computes every stat of a WhatsApp chat. Counting and parsing only. */
 export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats {
   const from = parseDay(options.period.from);
   const to = parseDay(options.period.to) + DAY_MS; // inclusive end day
   const personIds = [...new Set(options.mapping.filter((id): id is string => !!id))];
-  const acc = new Map(personIds.map((id) => [id, emptyAcc()]));
+  const acc = new Map(personIds.map((id) => [id, emptyAcc(id)]));
+  // Sender → counters, settled once: a message then costs an array read, not a lookup by name.
+  const bySender = options.mapping.map((id) => (id ? acc.get(id)! : null));
 
-  const perMonth = new Map<string, number>();
-  const perDay = new Map<string, number>();
+  /** Messages per day (days counted from 1970-01-01), in the order the days were met. */
+  const perDay = new Map<number, Tally>();
   const perHour = new Array<number>(24).fill(0);
   const perWeekday = new Array<number>(7).fill(0);
-  const allEmojis = new Map<string, number>();
-  const allWords = new Map<string, number>();
-  const allGaps: number[] = [];
+  const shared: Shared = { lexicon: new Lexicon(), ranked: [], totals: [], emojiSeen: new Map(), emojis: new Map(), normalized: "" };
 
   let total = 0;
   let totalWords = 0;
   let firstILoveYou: { t: number; id: string } | null = null;
 
-  let prevId: string | null = null;
+  let prev: Acc | null = null;
   let prevT = 0;
   let run = 0;
-  let currentDay = "";
+  let currentDay = NaN;
+  let dayTally: Tally = { n: 0 };
+  let weekday = 0;
   let morningTaken = false;
   let firstTaken = false;
   let morningDays = 0;
 
-  for (const msg of chat.messages) {
-    if (msg.t < from || msg.t >= to) continue;
-    const id = options.mapping[msg.s];
-    if (!id) continue;
-    const a = acc.get(id)!;
-    const date = new Date(msg.t);
-    const hour = date.getUTCHours();
-    const day = dayKey(msg.t);
+  const messages = chat.messages;
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    const t = msg.t;
+    if (t < from || t >= to) continue;
+    const a = bySender[msg.s];
+    if (!a) continue;
+    // Times are wall clock stored as UTC: day and hour are plain arithmetic.
+    const day = Math.floor(t / DAY_MS);
+    const hour = Math.floor((t - day * DAY_MS) / HOUR_MS);
 
     total++;
     a.messages++;
-    a.days.add(day);
-    bump(perMonth, day.slice(0, 7));
-    bump(perDay, day);
     perHour[hour]++;
-    const weekday = (date.getUTCDay() + 6) % 7;
-    perWeekday[weekday]++;
-    if (weekday >= 5) a.weekend++;
-    if (hour >= 5 && hour < 8) a.early++;
 
     // First message of the day (from 05:00) and first good morning (05:00–12:00).
     if (day !== currentDay) {
       // The day before ends with whoever wrote last.
-      if (prevId) acc.get(prevId)!.lastOfDay++;
+      if (prev) prev.lastOfDay++;
       currentDay = day;
       morningTaken = false;
       firstTaken = false;
+      weekday = (((day + 3) % 7) + 7) % 7; // 1970-01-01 was a Thursday; 0 = Monday
+      const known = perDay.get(day);
+      if (known) dayTally = known;
+      else perDay.set(day, (dayTally = { n: 0 }));
     }
-    if (hour >= 5 && !firstTaken) {
-      firstTaken = true;
-      a.firstOfDay++;
+    dayTally.n++;
+    if (a.lastDay !== day) {
+      a.lastDay = day;
+      a.days.add(day);
     }
-    if (hour >= 5 && hour < 12 && !morningTaken) {
-      morningTaken = true;
-      morningDays++;
-      a.morningFirst++;
-    }
-
-    if (hour < 4) a.night++;
-
-    // Reply speed: time since the other person's last message.
-    if (prevId && prevId !== id) {
-      const gap = msg.t - prevT;
-      if (gap >= 0 && gap <= REPLY_CAP_MS) {
-        a.replyGaps.push(gap);
-        allGaps.push(gap);
+    perWeekday[weekday]++;
+    if (weekday >= 5) a.weekend++;
+    if (hour >= 5) {
+      if (hour < 8) a.early++;
+      if (!firstTaken) {
+        firstTaken = true;
+        a.firstOfDay++;
       }
+      if (hour < 12 && !morningTaken) {
+        morningTaken = true;
+        morningDays++;
+        a.morningFirst++;
+      }
+    } else if (hour < 4) a.night++;
+
+    if (prev) {
+      const gap = t - prevT;
+      // Reply speed: time since the other person's last message.
+      if (prev !== a && gap >= 0 && gap <= REPLY_CAP_MS) a.replyGaps.push(gap);
+      if (gap >= SILENCE_MS) a.restarts++;
     }
-    if (prevId && msg.t - prevT >= SILENCE_MS) a.restarts++;
-    run = prevId === id ? run + 1 : 1;
+    run = prev === a ? run + 1 : 1;
     if (run > a.burst) a.burst = run;
-    prevId = id;
-    prevT = msg.t;
+    prev = a;
+    prevT = t;
 
     switch (msg.kind) {
       case "voice":
@@ -338,41 +431,53 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
 
     // What the person wrote: a message, or the caption of a photo.
     if (msg.text) {
-      analyseText(msg.text, a, allEmojis, allWords);
-      totalWords += countWords(msg.text);
-      if (!firstILoveYou) {
-        const n = normalize(msg.text);
-        if (ILY_NORMALIZED.some((phrase) => countOccurrences(n, phrase) > 0)) {
-          firstILoveYou = { t: msg.t, id };
-        }
+      totalWords += analyseText(msg.text, a, shared);
+      if (!firstILoveYou && ILY_HINT.test(shared.normalized) && ILY_NORMALIZED.some((phrase) => countOccurrences(shared.normalized, phrase) > 0)) {
+        firstILoveYou = { t, id: a.id };
       }
     }
   }
 
-  if (prevId) acc.get(prevId)!.lastOfDay++;
+  if (prev) prev.lastOfDay++;
 
   // Streak: consecutive days where every person wrote at least once
   // (for groups of 3+, days where the group was active).
-  const streakPeople = personIds.length <= 2 ? personIds : [];
-  let best = { days: 0, from: null as string | null, to: null as string | null };
+  const streakPeople = personIds.length <= 2 ? personIds.map((id) => acc.get(id)!) : [];
+  let bestDays = 0;
+  let bestFrom = 0;
+  let bestTo = 0;
   let streak = 0;
-  let runStart: string | null = null;
+  let runStart = 0;
   for (let t = from; t < to; t += DAY_MS) {
-    const day = dayKey(t);
-    const ok = streakPeople.length
-      ? streakPeople.every((id) => acc.get(id)!.days.has(day))
-      : perDay.has(day);
+    const day = Math.round(t / DAY_MS);
+    const ok = streakPeople.length ? streakPeople.every((a) => a.days.has(day)) : perDay.has(day);
     if (ok) {
       if (streak === 0) runStart = day;
       streak++;
-      if (streak > best.days) best = { days: streak, from: runStart, to: day };
+      if (streak > bestDays) {
+        bestDays = streak;
+        bestFrom = runStart;
+        bestTo = day;
+      }
     } else {
       streak = 0;
     }
   }
+  const best = bestDays ? { days: bestDays, from: dayLabel(bestFrom), to: dayLabel(bestTo) } : { days: 0, from: null, to: null };
 
-  const busiestMonth = top(perMonth, 1)[0] ?? null;
-  const busiestDay = top(perDay, 1)[0] ?? null;
+  // The busiest day and month, the first met winning a tie. Days are named here, once each.
+  const perMonth = new Map<string, number>();
+  let busiestDay: Counted | null = null;
+  for (const [day, tally] of perDay) {
+    const label = dayLabel(day);
+    if (!busiestDay || tally.n > busiestDay.value) busiestDay = { label, value: tally.n };
+    const month = label.slice(0, 7);
+    perMonth.set(month, (perMonth.get(month) ?? 0) + tally.n);
+  }
+  let busiestMonth: Counted | null = null;
+  for (const [label, value] of perMonth) {
+    if (!busiestMonth || value > busiestMonth.value) busiestMonth = { label, value };
+  }
   const maxHour = Math.max(...perHour);
   const favoriteHour = total ? perHour.indexOf(maxHour) : null;
 
@@ -385,8 +490,11 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
     cursor.setUTCMonth(cursor.getUTCMonth() + 1, 1);
   }
 
+  const words = shared.lexicon.words;
   const people: PersonStats[] = personIds.map((id) => {
     const a = acc.get(id)!;
+    const topWords: Counted[] = [];
+    for (let i = 0; i < a.words_.keys.length; i++) offer(topWords, 5, words[a.words_.keys[i]], a.words_.counts[i]);
     return {
       id,
       messages: a.messages,
@@ -407,7 +515,7 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
       goodNight: a.goodNight,
       laughs: a.laughs,
       topEmojis: top(a.emojis, 5),
-      topWords: top(a.words_, 5),
+      topWords,
       texts: a.texts,
       emojis: a.emojiCount,
       questions: a.questions,
@@ -424,6 +532,9 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
     };
   });
 
+  const topWords: Counted[] = [];
+  for (let id = 0; id < words.length; id++) if (shared.ranked[id]) offer(topWords, 10, words[id], shared.totals[id]);
+
   const sum = (pick: (p: PersonStats) => number) => people.reduce((n, p) => n + pick(p), 0);
 
   return {
@@ -439,11 +550,12 @@ export function computeStats(chat: ParsedChat, options: StatsOptions): ChatStats
     busiestDay,
     favoriteHour,
     morningDays,
-    medianReplyMs: median(allGaps),
+    // Every reply belongs to someone: the chat's replies are everyone's, read together.
+    medianReplyMs: median(...personIds.map((id) => acc.get(id)!.replyGaps)),
     longestStreak: best,
     nightMessages: sum((p) => p.nightMessages),
-    topEmojis: top(allEmojis, 10),
-    topWords: top(allWords, 10),
+    topEmojis: top(shared.emojis, 10),
+    topWords,
     love: {
       total: sum((p) => p.love),
       firstILoveYou: firstILoveYou ? dayKey(firstILoveYou.t) : null,
@@ -476,46 +588,118 @@ function isRealWord(word: string) {
   return !NOT_WORDS.has(plain) && !NOISE_WORD.test(plain) && !/(\p{L})\1\1/u.test(word);
 }
 
-function analyseText(text: string, a: Acc, allEmojis: Map<string, number>, allWords: Map<string, number>) {
-  for (const match of text.matchAll(EMOJI_RE)) {
-    const emoji = match[0].replace(/️/g, "");
-    if (NOT_EMOJI.has(emoji)) continue;
-    a.emojiCount++;
-    bump(a.emojis, emoji);
-    bump(allEmojis, emoji);
-    if (LOVE_EMOJIS.some((love) => emoji.startsWith(love))) a.love++;
+/** A word worth ranking: three letters or more, not a filler, not a noise. */
+function isRanked(word: string) {
+  return !STOP_WORDS.has(word) && !STOP_WORDS.has(normalize(word)) && isRealWord(word);
+}
+
+// An emoji is "©", "®" or sits at U+203C and above: without one of these there is nothing to look for.
+const MAYBE_EMOJI = /[©®\u203C-\uFFFF]/;
+const VARIATION = /\uFE0F/g;
+const LOWERCASE = /[a-z]/;
+const LETTER = /\p{L}/gu;
+const TWO_WORDS = /\p{L}\s+\p{L}/u;
+// A letter beyond U+FFFF (two characters in a string): rare, and read the slow way.
+const ASTRAL_LETTER = /(?![\u0000-\uFFFF])\p{L}/u;
+
+/** Counts one word of three letters or more, given as a stretch of a text. */
+function countWord(text: string, start: number, end: number, hash: number, a: Acc, shared: Shared) {
+  const id = shared.lexicon.find(text, start, end, hash);
+  if (id === shared.ranked.length) {
+    shared.ranked.push(isRanked(shared.lexicon.words[id]) ? 1 : 0);
+    shared.totals.push(0);
   }
-  const n = normalize(text);
-  const plain = text.replace(URL_RE, " ");
-  const lower = plain.toLowerCase();
+  if (!shared.ranked[id]) return;
+  shared.totals[id]++;
+  a.words_.add(id);
+}
+
+function readEmoji(written: string, shared: Shared) {
+  const label = written.replace(VARIATION, "");
+  if (NOT_EMOJI.has(label)) return null;
+  let tally = shared.emojis.get(label);
+  if (!tally) shared.emojis.set(label, (tally = { n: 0 }));
+  return { label, love: LOVE_EMOJIS.some((love) => label.startsWith(love)), tally };
+}
+
+/**
+ * Counts what one message holds, and returns its number of words (links included).
+ * Runs once per message: everything that can be skipped for a plain message is.
+ */
+function analyseText(text: string, a: Acc, shared: Shared) {
+  const rich = MAYBE_EMOJI.test(text);
+  if (rich) {
+    const found = text.match(EMOJI_RE);
+    if (found) {
+      for (const written of found) {
+        let emoji = shared.emojiSeen.get(written);
+        if (emoji === undefined) shared.emojiSeen.set(written, (emoji = readEmoji(written, shared)));
+        if (!emoji) continue;
+        a.emojiCount++;
+        emoji.tally.n++;
+        bump(a.emojis, emoji.label);
+        if (emoji.love) a.love++;
+      }
+    }
+  }
+
+  const plain = text.includes("http") || text.includes("www.") ? text.replace(URL_RE, " ") : text;
+  const lowerText = text.toLowerCase();
+  const lower = plain === text ? lowerText : plain.toLowerCase();
+  const n = unaccent(lowerText);
+  shared.normalized = n;
 
   a.texts++;
   if (plain.includes("?")) a.questions++;
   if (plain.includes("!")) a.exclaims++;
   if (plain !== text) a.links++;
   // Written in capitals: at least two words, no lowercase letter.
-  const letters = plain.match(/\p{L}/gu)?.length ?? 0;
-  if (letters >= 8 && /\p{L}\s+\p{L}/u.test(plain) && plain === plain.toUpperCase()) a.shouts++;
-  const length = countWords(plain);
-  if (length > a.longest) a.longest = length;
+  if (!LOWERCASE.test(plain) && plain === plain.toUpperCase() && TWO_WORDS.test(plain) && (plain.match(LETTER)?.length ?? 0) >= 8) a.shouts++;
 
-  for (const word of lower.match(WORD_RE) ?? []) {
-    a.words++;
-    if (word.length < 3) continue;
-    if (STOP_WORDS.has(word) || STOP_WORDS.has(normalize(word))) continue;
-    if (!isRealWord(word)) continue;
-    bump(a.words_, word);
-    bump(allWords, word);
-  }
-
-  for (const phrase of LOVE_NORMALIZED) a.love += countOccurrences(n, phrase);
-  for (const phrase of GOOD_NIGHT_NORMALIZED) {
-    if (n.includes(phrase.trim()) && countOccurrences(n, phrase.trim()) > 0) {
-      a.goodNight++;
-      break;
+  // The words, read in place: a run of letters is a word, hashed as it is walked.
+  let count = 0;
+  if (rich && ASTRAL_LETTER.test(lower)) {
+    const words = lower.match(WORD_RE) ?? [];
+    count = words.length;
+    for (const word of words) {
+      if (word.length < 3) continue;
+      let hash = WORD_HASH;
+      for (let k = 0; k < word.length; k++) hash = wordHash(hash, word.charCodeAt(k));
+      countWord(word, 0, word.length, hash, a, shared);
+    }
+  } else {
+    const letters = letterTable();
+    const size = lower.length;
+    let i = 0;
+    while (i < size) {
+      let c = lower.charCodeAt(i);
+      if (!letters[c]) {
+        i++;
+        continue;
+      }
+      const start = i;
+      let hash = WORD_HASH;
+      do {
+        hash = wordHash(hash, c);
+        i++;
+      } while (i < size && letters[(c = lower.charCodeAt(i))]);
+      count++;
+      if (i - start >= 3) countWord(lower, start, i, hash, a, shared);
     }
   }
-  a.laughs += (n.match(LAUGH_WORDS)?.length ?? 0) + (text.match(LAUGH_EMOJIS)?.length ?? 0);
+  a.words += count;
+  // Lowercasing keeps the words as they are, unless it made the text longer ("İ" becomes two characters).
+  const length = lower.length === plain.length ? count : countWords(plain);
+  if (length > a.longest) a.longest = length;
+
+  if (LOVE_HINT.test(n)) {
+    for (const phrase of LOVE_NORMALIZED) a.love += countOccurrences(n, phrase);
+  }
+  if (GOOD_NIGHT_HINT.test(n) && GOOD_NIGHT_NORMALIZED.some((phrase) => countOccurrences(n, phrase) > 0)) a.goodNight++;
+  a.laughs += n.match(LAUGH_WORDS)?.length ?? 0;
+  if (rich) a.laughs += text.match(LAUGH_EMOJIS)?.length ?? 0;
+
+  return plain === text ? length : countWords(text);
 }
 
 function groupFacts(chat: ParsedChat, options: StatsOptions, from: number, to: number) {

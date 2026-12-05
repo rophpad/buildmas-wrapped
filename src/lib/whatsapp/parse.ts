@@ -75,6 +75,15 @@ const ANDROID_LINE =
 const IOS_LINE =
   /^\[(\d{1,4})[./-](\d{1,2})[./-](\d{1,4}),?\s+(?:à\s+)?(\d{1,2})[:h.](\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?\]\s+(.*)$/i;
 
+/*
+ * The three in one pass over the file: invisible characters go, odd spaces
+ * become spaces, "\r\n" and "\r" become "\n" (invisible characters between the
+ * two included, as when they were removed first).
+ */
+const UNCLEAN = new RegExp(`\\r${INVISIBLE.source}*\\n?|${INVISIBLE.source}|${ODD_SPACES.source}`, "g");
+const ODD_SPACE = new RegExp(ODD_SPACES.source);
+const clean = (found: string) => (found.charCodeAt(0) === 13 ? "\n" : ODD_SPACE.test(found) ? " " : "");
+
 type RawLine = {
   a: number;
   b: number;
@@ -85,7 +94,6 @@ type RawLine = {
   ampm: string | undefined;
   rest: string;
   hadMarker: boolean;
-  raw: string;
 };
 
 const SYSTEM_PATTERNS: { kind: GroupEventKind | "ignore"; re: RegExp }[] = [
@@ -207,12 +215,21 @@ function isPlaceholder(line: string) {
   return /(omise?s?|omitted|absente?)\s*>?$/i.test(line) && classify(line) !== "text";
 }
 
+/*
+ * Every marker above holds one of these pieces. A message with none of them is
+ * what the person typed, and skips the thirty patterns: nearly all of them do.
+ * A new marker needs its piece here (the tests check each pattern against it).
+ */
+export const MAYBE_MARKER =
+  /omis|omitted|absent|joint|attached|supprim|deleted|vocal|voice message|retir|•|\.vcf|localisation|position|location|appel|missed|attente|waiting|sondage|poll|nement|event|vue unique|view once|null/iu;
+
 /**
  * Splits a message into its kind and what the person wrote. A photo sent with
  * a caption is exported as the marker on one line and the caption on the next:
  * the marker must never be read as words.
  */
 export function readBody(body: string): { kind: MessageKind; text: string } {
+  if (!MAYBE_MARKER.test(body)) return { kind: "text", text: body };
   const cut = cutMarkers(body);
   if (cut.kind) return { kind: cut.kind, text: cut.text };
   const lines = body.trim().split("\n").map((line) => line.trim());
@@ -256,7 +273,6 @@ function matchLine(line: string): RawLine | null {
     ampm: m[7],
     rest: m[8],
     hadMarker: marker,
-    raw: line,
   };
 }
 
@@ -320,7 +336,7 @@ function systemEvent(text: string, t: number): GroupEvent | "ignore" | null {
  * @param forcedOrder lets the user settle an ambiguous day/month order.
  */
 export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
-  const text = input.replace(INVISIBLE, "").replace(ODD_SPACES, " ").replace(/\r\n?/g, "\n");
+  const text = input.replace(UNCLEAN, clean);
   const lines = text.split("\n");
   if (!text.trim()) throw new ParseError("empty", "Le fichier est vide.");
 
@@ -347,8 +363,9 @@ export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
   let current: { t: number; s: number; body: string } | null = null;
   const flush = () => {
     if (!current) return;
-    const body = current.body.replace(EDITED, "");
-    messages.push({ t: current.t, s: current.s, ...readBody(body) });
+    const body = current.body.includes(">") ? current.body.replace(EDITED, "") : current.body;
+    const read = readBody(body);
+    messages.push({ t: current.t, s: current.s, kind: read.kind, text: read.text });
     current = null;
   };
 
@@ -368,12 +385,14 @@ export function parseChat(input: string, forcedOrder?: DateOrder): ParsedChat {
       const name = cleanName(split[1]);
       const body = split[2] ?? "";
       // iPhone group exports write system lines as "Group name: X added Y".
-      const asSystem = systemEvent(body, t);
-      if (asSystem && platform === "ios" && !senderIndex.has(name) && looksLikeSystemBody(body)) {
-        if (asSystem !== "ignore") events.push(asSystem);
-        continue;
-      }
       let index = senderIndex.get(name);
+      if (index === undefined && platform === "ios" && looksLikeSystemBody(body)) {
+        const asSystem = systemEvent(body, t);
+        if (asSystem) {
+          if (asSystem !== "ignore") events.push(asSystem);
+          continue;
+        }
+      }
       if (index === undefined) {
         index = senders.length;
         senders.push(name);
@@ -417,15 +436,13 @@ function looksLikeSystemBody(body: string) {
 }
 
 function pruneSystemSenders(senders: string[], messages: ParsedMessage[], events: GroupEvent[]) {
-  const systemOnly = senders.map((_, i) => i).filter((i) => {
-    let count = 0;
-    for (const msg of messages) {
-      if (msg.s !== i) continue;
-      count++;
-      if (msg.kind !== "text" || !SYSTEM_PATTERNS.some((p) => p.re.test(msg.text))) return false;
-    }
-    return count > 0;
-  });
+  // 0: not seen yet, 1: only system lines so far, 2: a person. One pass, and a person is settled at their first message.
+  const state = new Uint8Array(senders.length);
+  for (const msg of messages) {
+    if (state[msg.s] === 2) continue;
+    state[msg.s] = msg.kind === "text" && SYSTEM_PATTERNS.some((p) => p.re.test(msg.text)) ? 1 : 2;
+  }
+  const systemOnly = senders.map((_, i) => i).filter((i) => state[i] === 1);
   if (!systemOnly.length) return { senders, messages };
 
   const drop = new Set(systemOnly);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeStats } from "@/lib/stats/compute";
-import { classify, parseChat } from "./parse";
+import { classify, MAYBE_MARKER, parseChat, readBody } from "./parse";
 
 const ANDROID_FR = `12/01/2026 07:12 - Les messages et les appels sont chiffrés de bout en bout. Aucun tiers, pas même WhatsApp, ne peut les lire ou les écouter.
 12/01/2026 07:12 - Marie: Bonjour mon cœur ❤️
@@ -97,6 +97,30 @@ describe("parseChat", () => {
     expect(classify("location: https://maps.google.com/?q=6.3,2.4")).toBe("location");
     expect(classify("vidéo absente")).toBe("video");
     expect(classify("Bonjour")).toBe("text");
+  });
+
+  it("spots every marker before looking closer", () => {
+    // Plain messages skip the marker patterns: each kind of marker must be seen by the quick test.
+    const markers = [
+      "<Médias omis>", "<Media omitted>", "<Fichier multimédia omis>", "image omise", "IMAGE OMISE", "photo absente", "vidéo omise", "video omitted", "audio omis", "Message vocal", "voice message omitted",
+      "sticker omis", "autocollant omis", "GIF retiré", "GIF omitted", "document omis", "Budget 2026.xlsx document omis", "Rapport.pdf • 12 pages", "Fiche contact omise", "contact card omitted", "Rose.vcf (fichier joint)",
+      "localisation : https://maps.google.com/?q=6.3,2.4", "Position", "location: https://maps.google.com/?q=1,2", "live location shared", "Localisation en direct partagée",
+      "Ce message a été supprimé", "Vous avez supprimé ce message", "This message was deleted", "You deleted this message", "Message supprimé.",
+      "note vidéo omise", "message à vue unique omis", "<pièce jointe : 0001-PHOTO.jpg>", "<attached: 0002-AUDIO.opus>", "IMG-0001.jpg (fichier joint)", "VID-0001.mp4 (file attached)",
+      "Appel vocal manqué", "Missed video call", "En attente de ce message", "Waiting for this message", "Sondage : oui ou non", "POLL: yes", "Événement : fête", "event: party", "Message à vue unique", "View once message", "null",
+    ];
+    for (const marker of markers) {
+      expect(MAYBE_MARKER.test(marker), marker).toBe(true);
+      expect(readBody(marker).kind, marker).not.toBe("text");
+    }
+    // A caption keeps its text, and a plain message is given back untouched.
+    expect(readBody("image omise\nLa plage")).toEqual({ kind: "photo", text: "La plage" });
+    expect(readBody("  Bonjour à tous  ")).toEqual({ kind: "text", text: "  Bonjour à tous  " });
+  });
+
+  it("cleans line ends and invisible characters in one pass", () => {
+    const chat = parseChat("\ufeff12/01/2026 07:12 - Awa: Bon\u200ejour\u00a0!\r\u200e\n12/01/2026 07:13 - Koffi: Salut\rligne deux\r\n12/01/2026 07:14 - Awa: ok");
+    expect(chat.messages.map((m) => m.text)).toEqual(["Bonjour !", "Salut\nligne deux", "ok"]);
   });
 
   it("parses 200,000 messages quickly", () => {
@@ -215,6 +239,70 @@ describe("computeStats", () => {
     expect(merged.people[0].messages).toBe(6);
     const excluded = computeStats(chat, { mapping: ["marie", null], period: { from: "2026-01-13", to: "2026-12-31" } });
     expect(excluded.totalMessages).toBe(1);
+  });
+
+  it("ranks words and days, the first met winning a tie", () => {
+    const chat = parseChat(`01/03/2026 10:00 - Awa: marché poisson marché
+01/03/2026 10:01 - Koffi: poisson igname
+01/03/2026 10:02 - Rose: igname marché POISSON
+02/03/2026 09:00 - Awa: piment
+02/03/2026 09:01 - Koffi: igname
+02/03/2026 09:02 - Rose: ouiii mdrrr les 𝐀𝐁𝐂 pdf
+03/04/2026 09:02 - Rose: piment`);
+    const stats = computeStats(chat, { mapping: ["awa", "koffi", "rose"], period: { from: "2026-01-01", to: "2026-12-31" } });
+    // marché, poisson and igname all come three times: the order they were first written in decides.
+    expect(stats.topWords).toEqual([
+      { label: "marché", value: 3 },
+      { label: "poisson", value: 3 },
+      { label: "igname", value: 3 },
+      { label: "piment", value: 2 },
+      { label: "𝐀𝐁𝐂", value: 1 }, // letters beyond U+FFFF are letters too; "ouiii", "mdrrr", "les" and "pdf" are not words to rank
+    ]);
+    expect(stats.people.map((p) => p.topWords.map((w) => `${w.label} ${w.value}`))).toEqual([
+      ["marché 2", "poisson 1", "piment 1"],
+      ["igname 2", "poisson 1"],
+      ["igname 1", "marché 1", "poisson 1", "𝐀𝐁𝐂 1", "piment 1"],
+    ]);
+    expect(stats.totalWords).toBe(16);
+    expect(stats.people.map((p) => p.words)).toEqual([4, 3, 9]);
+    // Two days of three messages: the earlier one is the busiest. March beats April.
+    expect(stats.busiestDay).toEqual({ label: "2026-03-01", value: 3 });
+    expect(stats.busiestMonth).toEqual({ label: "2026-03", value: 6 });
+    expect(stats.longestStreak).toEqual({ days: 2, from: "2026-03-01", to: "2026-03-02" });
+    expect(stats.perWeekday).toEqual([3, 0, 0, 0, 1, 0, 3]); // 1 March 2026 was a Sunday, 3 April a Friday
+    expect(stats.medianReplyMs).toBe(60_000);
+    expect(stats.people.map((p) => p.activeDays)).toEqual([2, 2, 3]);
+  });
+
+  it("gives a large group the same figures whoever is counted with whom", () => {
+    const names = Array.from({ length: 120 }, (_, i) => `Membre ${i}`);
+    const words = ["riz", "sauce", "poisson", "igname", "marché", "fête", "ballon", "réunion", "bonjour", "merci"];
+    const lines: string[] = [];
+    for (let i = 0; i < 20_000; i++) {
+      const day = (i % 28) + 1;
+      const month = (Math.floor(i / 28) % 12) + 1;
+      const who = names[(i * 7 + (i % 11) * (i % 5)) % names.length];
+      const text = i % 9 === 0 ? "<Médias omis>" : `${words[i % 10]} ${words[(i * 3) % 10]} ${i % 4 ? "😂" : "❤️"}${i % 13 ? "" : " ?"}`;
+      lines.push(`${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/2026 ${String(i % 24).padStart(2, "0")}:${String(i % 60).padStart(2, "0")} - ${who}: ${text}`);
+    }
+    const chat = parseChat(lines.join("\n"));
+    const period = { from: "2026-01-01", to: "2026-12-31" };
+    const each = computeStats(chat, { mapping: names.map((_, i) => `p${i}`), period });
+    expect(each.people).toHaveLength(120);
+    expect(each.totalMessages).toBe(20_000);
+    const sum = (pick: (p: (typeof each.people)[number]) => number) => each.people.reduce((n, p) => n + pick(p), 0);
+    expect(sum((p) => p.messages)).toBe(20_000);
+    expect(sum((p) => p.words)).toBe(each.totalWords);
+    expect(sum((p) => p.media)).toBe(each.media.media);
+    expect(sum((p) => p.emojis ?? 0)).toBe(each.topEmojis.reduce((n, e) => n + e.value, 0));
+    expect(each.perHour.reduce((a, b) => a + b)).toBe(20_000);
+    expect(each.perMonth.reduce((n, m) => n + m.value, 0)).toBe(20_000);
+    // Everyone counted as one person: the chat's own figures do not move.
+    const one = computeStats(chat, { mapping: names.map(() => "tous"), period });
+    for (const key of ["totalMessages", "totalWords", "activeDays", "perHour", "perWeekday", "perMonth", "busiestDay", "busiestMonth", "topWords", "topEmojis", "laughs", "media", "longestStreak"] as const) {
+      expect(one[key], key).toEqual(each[key]);
+    }
+    expect(one.people[0].topWords).toEqual(each.topWords.slice(0, 5));
   });
 
   it("tracks people who left a group", () => {
