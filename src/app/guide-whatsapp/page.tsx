@@ -8,6 +8,9 @@ export const metadata: Metadata = { title: "Exporter une discussion WhatsApp" };
 
 const TIPS = [
   <>Choisissez le fichier <strong>.txt</strong> (Android) ou <strong>.zip</strong> (iPhone) tel quel, sans le renommer.</>,
+  <>
+    Vous l&apos;avez déjà envoyé dans une discussion WhatsApp (avec vous-même, par exemple) ? Touchez le fichier dans la discussion, puis Partager : « Enregistrer dans Fichiers » sur iPhone, <strong>WrapCraft</strong> sur Android.
+  </>,
   <>« Exporter la discussion » n&apos;apparaît pas ? Mettez WhatsApp à jour.</>,
   <>Toujours bloqué ? Écrivez-nous avec un extrait anonymisé de 3 lignes (remplacez les noms et les messages).</>,
 ];

@@ -13,6 +13,8 @@ import { generateWrap } from "@/lib/wrap/generate";
 import { saveNewWrap } from "@/lib/wrap/new-wrap";
 import { defaultStyle, stylesFor } from "@/lib/wrap/styles";
 import { StylePicker } from "@/components/create/StylePicker";
+import { ShareFromWhatsApp } from "@/components/create/ShareFromWhatsApp";
+import { takeSharedFile } from "@/lib/shared-file";
 import type { Person } from "@/lib/wrap/types";
 import type { DateOrder } from "@/lib/whatsapp/parse";
 import { useChatWorker, WorkerError } from "@/lib/whatsapp/use-chat-worker";
@@ -131,6 +133,18 @@ function Flow() {
     }
   }
 
+  // A chat shared from WhatsApp to the installed app (public/sw.js kept it on the device).
+  const shared = params.get("partage");
+  useEffect(() => {
+    if (!shared) return;
+    window.history.replaceState(null, "", window.location.pathname + (type === "group" ? "?type=group" : ""));
+    void takeSharedFile().then((file) => {
+      if (file) void onFile(file);
+      else setError("Le fichier partagé depuis WhatsApp n'a pas pu être lu. Choisissez-le ci-dessous.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
+
   async function chooseOrder(order: DateOrder) {
     setStep("parsing");
     const result = await worker.reparse(order);
@@ -234,6 +248,8 @@ function Flow() {
             <h1 className="mt-6 display text-5xl">Importez votre discussion</h1>
             <p className="mt-2 text-muted">Exportez-la depuis WhatsApp, puis choisissez le fichier.</p>
 
+            <ShareFromWhatsApp />
+
             <div className="mt-6">
               <ExportGuide />
             </div>
@@ -274,7 +290,7 @@ function Flow() {
                   <input
                     ref={fileInput}
                     type="file"
-                    accept=".txt,.zip,text/plain,application/zip"
+                    accept=".txt,.zip,text/plain,application/zip,application/x-zip-compressed,application/octet-stream"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];

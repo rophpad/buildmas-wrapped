@@ -1,6 +1,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Anton, Antonio, Archivo_Black, Bowlby_One, Bricolage_Grotesque, Caveat, DM_Sans, Dosis, Fredoka, Inter, JetBrains_Mono, Onest, Outfit, Playfair_Display, Unbounded } from "next/font/google";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
@@ -19,13 +20,19 @@ const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["700", "900"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
+const DESCRIPTION = "Créez le « Wrapped » de votre couple, de votre groupe WhatsApp ou de votre entreprise. Des stories prêtes à partager, faites avec vos vrais chiffres. Rien ne quitte votre téléphone.";
+
 export const metadata: Metadata = {
+  // Shared links need full addresses for their preview image (app/opengraph-image.png).
+  metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
+  applicationName: "WrapCraft",
+  openGraph: { type: "website", siteName: "WrapCraft", locale: "fr_FR", title: "WrapCraft · Votre année en stories", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "WrapCraft · Votre année en stories", description: DESCRIPTION },
   title: {
     default: "WrapCraft · Votre année en stories",
     template: "%s · WrapCraft",
   },
-  description:
-    "Créez le « Wrapped » de votre couple, de votre groupe WhatsApp ou de votre entreprise. Des stories prêtes à partager, faites avec vos vrais chiffres. Rien ne quitte votre téléphone.",
+  description: DESCRIPTION,
 };
 
 export const viewport: Viewport = {
@@ -44,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <Analytics />
+        <ServiceWorker />
       </body>
     </html>
   );

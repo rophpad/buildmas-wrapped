@@ -8,15 +8,15 @@ const STEPS = {
     [MessageCircle, "Ouvrez la discussion", "Le chat de votre couple ou le groupe."],
     [EllipsisVertical, "Menu ⋮ puis « Plus »", "En haut à droite."],
     [Share, "« Exporter la discussion »", "Choisissez « Sans médias »."],
-    [FolderDown, "Enregistrez le fichier", "Dans Fichiers, ou envoyez-le vous par e-mail."],
-    [Upload, "Revenez ici", "Choisissez le fichier .txt ou .zip."],
+    [FolderDown, "Choisissez WrapCraft", "Dans la liste des apps (WrapCraft installé). Sinon : Drive ou Fichiers."],
+    [Upload, "C'est importé", "Sinon, revenez ici et choisissez le fichier .txt."],
   ],
   iphone: [
     [MessageCircle, "Ouvrez la discussion", "Le chat de votre couple ou le groupe."],
     [UserRound, "Touchez le nom en haut", "Le nom du contact ou du groupe."],
     [Share, "« Exporter la discussion »", "Tout en bas. Choisissez « Sans médias »."],
-    [FolderDown, "« Enregistrer dans Fichiers »", "Le .zip s'enregistre sur l'iPhone."],
-    [Upload, "Revenez ici", "Choisissez le fichier .zip, sans l'ouvrir."],
+    [FolderDown, "« Enregistrer dans Fichiers »", "Faites défiler la liste vers le bas, puis « Enregistrer »."],
+    [Upload, "Revenez ici", "« Choisir le fichier » › Parcourir › Récents : le .zip, sans l'ouvrir."],
   ],
 } as const;
 
