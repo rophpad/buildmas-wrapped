@@ -1,6 +1,6 @@
 import { isExportFormat, needsOpening } from "@/lib/pricing";
 import { hasOpened, unlockFormat } from "@/lib/server/credits";
-import { currentUser } from "@/lib/server/session";
+import { accountUser } from "@/lib/server/payments";
 import { UUID } from "@/lib/server/validation";
 import { canEditWrap, findWrap, stateFor } from "@/lib/server/wraps";
 
@@ -16,7 +16,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/wraps/[id]/
   if (!isExportFormat(body?.format)) return Response.json({ error: "Format inconnu" }, { status: 400 });
   const row = await findWrap(id);
   if (row && !(await canEditWrap(row))) return Response.json({ error: "Introuvable" }, { status: 404 });
-  const user = await currentUser();
+  const user = await accountUser();
   if (!user) return Response.json({ error: "Connectez-vous pour utiliser vos crédits." }, { status: 401 });
   // An export has every slide in it: the wrap itself comes first.
   const slides = row?.document.slides.length ?? (typeof body.slides === "number" ? body.slides : Infinity);

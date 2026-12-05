@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import { formatDay } from "@/lib/format";
 import { creditLabel } from "@/lib/pricing";
 import { accountState } from "@/lib/server/credits";
-import { currentUser } from "@/lib/server/session";
+import { accountUser } from "@/lib/server/payments";
 import { LoginForm } from "../connexion/LoginForm";
 import { logout } from "../connexion/actions";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Mon compte", robots: { index: false 
 
 async function Account() {
   await io(); // The session is read per request.
-  const user = await currentUser();
+  const user = await accountUser();
   if (!user) {
     return (
       <>

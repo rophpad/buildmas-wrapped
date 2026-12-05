@@ -1,5 +1,5 @@
 import { openWrap } from "@/lib/server/credits";
-import { currentUser } from "@/lib/server/session";
+import { accountUser } from "@/lib/server/payments";
 import { UUID } from "@/lib/server/validation";
 import { findWrap, stateFor } from "@/lib/server/wraps";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/wraps/[id]/
   if (!UUID.test(id)) return Response.json({ error: "Demande invalide" }, { status: 400 });
   const body = (await request.json().catch(() => null)) as { from?: unknown } | null;
   const from = typeof body?.from === "string" && UUID.test(body.from) ? body.from : undefined;
-  const user = await currentUser();
+  const user = await accountUser();
   if (!user) return Response.json({ error: "Connectez-vous pour utiliser vos crédits." }, { status: 401 });
   const outcome = await openWrap(user, id, from);
   if (outcome.kind === "taken") return Response.json({ error: "Accès refusé" }, { status: 403 });

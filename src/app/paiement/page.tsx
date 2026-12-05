@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import { formatPrice } from "@/lib/format";
 import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack, packUses } from "@/lib/pricing";
 import { insidePath } from "@/lib/server/magic-link";
-import { currentUser } from "@/lib/server/session";
+import { accountUser } from "@/lib/server/payments";
 import { canEditWrap, findWrap } from "@/lib/server/wraps";
 import { CheckoutForm } from "./CheckoutForm";
 
@@ -38,7 +38,7 @@ async function Checkout({ searchParams }: { searchParams: Promise<Record<string,
       </div>
     );
   }
-  const user = await currentUser();
+  const user = await accountUser();
   const selected = findPack(packParam) ?? CREDIT_PACKS[0];
   const packs = CREDIT_PACKS.map((pack) => ({ key: pack.key, credits: pack.credits, price: formatPrice(pack.amount), note: packNote(pack.credits) }));
   return (

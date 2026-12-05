@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { payments, users, wraps } from "@/db/schema";
 import { type CreditPack, LEGACY_SUBSCRIPTION } from "@/lib/pricing";
 import { getSale, initCheckout, isPaidStatus } from "./chariow";
@@ -9,7 +9,7 @@ import { db } from "./db";
 import { DEV_SALE_PREFIX, devFallback } from "./dev";
 import { sendCreditsEmail } from "./email";
 import { createMagicLink } from "./magic-link";
-import { userForEmail } from "./session";
+import { currentUser, userForEmail } from "./session";
 import { UUID } from "./validation";
 import { findWrap } from "./wraps";
 
@@ -129,6 +129,53 @@ export async function syncPayment(paymentId: string) {
   }
   await db().update(payments).set({ status: sale.status, updatedAt: new Date() }).where(eq(payments.id, payment.id));
   return { paid: false, status: sale.status, payment };
+}
+
+/** Statuses of a sale that may still be paid: Chariow reopens a failed or abandoned one when the money arrives late. */
+const OPEN = ["pending", "initiated", "awaiting_payment", "failed", "abandoned"];
+/** How long after it starts a payment is still looked for. */
+const SETTLE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+/** At most one look at Chariow per payment in this time. */
+const SETTLE_EVERY_MS = 20 * 1000;
+
+/**
+ * Counts this account's payments that Chariow received but nobody told us
+ * about: the buyer was not sent back to the site and no Pulse arrived. One
+ * small query when there is none. True if credits were added.
+ */
+export async function settlePending(userId: string) {
+  const now = Date.now();
+  const open = await db()
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.userId, userId),
+        inArray(payments.status, OPEN),
+        gt(payments.createdAt, new Date(now - SETTLE_WINDOW_MS)),
+        lt(payments.updatedAt, new Date(now - SETTLE_EVERY_MS)),
+      ),
+    )
+    .limit(5);
+  let added = false;
+  for (const { id } of open) {
+    try {
+      const result = await syncPayment(id);
+      if (result?.paid) added = true;
+      // A sale Chariow still has as before: wait before asking again.
+      else await db().update(payments).set({ updatedAt: new Date() }).where(eq(payments.id, id));
+    } catch (error) {
+      console.error("Vérification du paiement impossible", id, error);
+    }
+  }
+  return added;
+}
+
+/** The signed-in account, with any payment Chariow received since counted. */
+export async function accountUser() {
+  const user = await currentUser();
+  if (!user || !(await settlePending(user.id))) return user;
+  return currentUser();
 }
 
 /** Pulse about a sale: finds the payment by sale id (or the payment id in metadata) and re-reads it. */
