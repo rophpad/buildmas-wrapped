@@ -28,6 +28,10 @@ const STEPS = [
 
 const MARQUEE = ["100 % privé", "Sans IA", "Prêt en 2 minutes", "Stories HD"];
 
+/** The types shown on the home page; every other one is on /creer. */
+const FEATURED = ["couple", "group", "vibe", "basket", "github", "solo"];
+const featured = FEATURED.flatMap((type) => CATALOGUE.filter((entry) => entry.type === type));
+
 export default function Home() {
   return (
     <>
@@ -41,7 +45,7 @@ export default function Home() {
             racontée en stories.
           </h1>
           <p className="mx-auto mt-5 max-w-md text-[15px] font-medium text-ink/80">
-            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre saison de basket, de votre entreprise ou de votre année à vous, fait avec vos vrais chiffres.
+            Le « Wrapped » de votre couple, de votre groupe WhatsApp, de votre saison de basket, de vos projets de vibe coder, de votre entreprise ou de votre année à vous, fait avec vos vrais chiffres.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link href="/creer" className="btn btn-primary px-5 py-3.5">
@@ -93,7 +97,7 @@ export default function Home() {
             </h2>
             <p className="mx-auto mt-4 max-w-md text-muted">À partir d&apos;une discussion WhatsApp, d&apos;un quiz, d&apos;un compte GitHub ou d&apos;un simple formulaire. Chaque type a son propre style.</p>
             <div className="panel mt-10 grid gap-3 p-3 text-left sm:grid-cols-2 lg:grid-cols-3">
-              {CATALOGUE.map((entry) => (
+              {featured.map((entry) => (
                 <Link key={entry.type} href={entry.href} className="group rounded-2xl bg-white p-6 transition-shadow hover:shadow-float">
                   <div className="flex items-start justify-between gap-3">
                     <span className={`grid h-12 w-12 place-items-center rounded-2xl ${entry.tint}`}>
@@ -111,6 +115,10 @@ export default function Home() {
                 </Link>
               ))}
             </div>
+            <Link href="/creer" className="btn btn-secondary mt-6 px-5 py-3.5">
+              Voir les {CATALOGUE.length} types de Wrap
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
           </section>
 
           {/* How it works */}

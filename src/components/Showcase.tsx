@@ -46,6 +46,7 @@ export function SampleSlide({ kind = "couple", slideIndex, className = "" }: { k
 
 const KINDS: { kind: SampleKind; label: string; short: string; style: string; slides: number[] }[] = [
   { kind: "couple", label: "Couple WhatsApp", short: "Couple", style: "3 styles : Rendez-vous, Néon, WhatsApp", slides: [0, 1, 2, 3, 4, 9, 11, 14] },
+  { kind: "vibe", label: "Vibe coder", short: "Vibe coder", style: "Style Bureau", slides: [0, 9, 3, 8, 19, 1, 2, 17, 18] },
   { kind: "basket", label: "Basketteur", short: "Basket", style: "Style Cartoon", slides: [0, 1, 2, 12, 13, 5, 9, 14] },
   { kind: "solo", label: "Mon année à moi", short: "Mon année", style: "Style Collage", slides: [0, 1, 6, 8, 13, 3, 7, 15] },
   { kind: "business", label: "Entreprise", short: "Entreprise", style: "Style Enseigne", slides: [0, 1, 2, 3, 4, 5, 6, 7] },

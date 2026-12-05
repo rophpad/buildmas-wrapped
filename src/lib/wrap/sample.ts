@@ -3,6 +3,7 @@ import { BASKET_SAMPLE, generateBasketWrap } from "./basket";
 import { generateWrap } from "./generate";
 import { FORMS, generateManualWrap, type ManualKind } from "./manual";
 import type { Wrap } from "./types";
+import { generateVibeWrap, VIBE_SAMPLE } from "./vibe";
 
 /** A made-up couple, to show finished wraps on the landing page. */
 const SAMPLE_STATS: ChatStats = {
@@ -52,13 +53,14 @@ const SAMPLE_STATS: ChatStats = {
   group: { joined: 0, left: 0, subjectChanges: 0, goneIds: [] },
 };
 
-export type SampleKind = "couple" | "basket" | ManualKind;
+export type SampleKind = "couple" | "basket" | "vibe" | ManualKind;
 
 const COUPLE_PHOTO = "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1200&q=80";
 
 /** A finished example of each kind of wrap, in its own style. */
 export function sampleWrap(kind: SampleKind = "couple", themeId?: string, style?: string): Wrap {
   if (kind === "basket") return generateBasketWrap({ id: "sample-basket", values: BASKET_SAMPLE, themeId });
+  if (kind === "vibe") return generateVibeWrap({ id: "sample-vibe", values: VIBE_SAMPLE, themeId });
   if (kind !== "couple") return generateManualWrap({ id: `sample-${kind}`, kind, values: FORMS[kind].sample, themeId });
   const wrap = generateWrap({
     id: "sample-wrap",

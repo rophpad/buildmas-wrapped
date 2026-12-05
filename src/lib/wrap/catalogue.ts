@@ -49,6 +49,15 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/basket",
   },
   {
+    type: "vibe",
+    title: "Mes années vibe coder",
+    pitch: "Tes projets faits avec l'IA, ceux qui vivent, ceux qui sont morts, tes clés leakées et ton ticket de caisse de l'année.",
+    source: "Quiz en 10 questions",
+    slides: "14 à 22 slides",
+    tint: "bg-violet text-white",
+    href: "/creer/vibe-coder",
+  },
+  {
     type: "solo",
     title: "Mon année à moi",
     pitch: "Vos livres, vos films, vos voyages, vos séances de sport : votre année, racontée par vous.",

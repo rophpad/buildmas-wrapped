@@ -226,6 +226,23 @@ export const THEMES: Theme[] = [
     stickers: ["emoji:🏀", "emoji:🔥", "emoji:🏆", "star", "bolt", "eyes"],
   },
   {
+    id: "bureau",
+    name: "Bureau",
+    hint: "Fenêtres, alertes, ticket de caisse",
+    look: "flat",
+    fonts: { display: "unbounded", body: "mono" },
+    uppercase: false,
+    swatches: [
+      sw("#CFC9FF", "#151334", "#4F3BFF", "#FFFFFF", "#FFFFFF", "#151334"),
+      sw("#D7F27A", "#151334", "#151334", "#D7F27A", "#FFFFFF", "#151334"),
+      sw("#FFB4A2", "#151334", "#FF5C39", "#FFFFFF", "#FFFFFF", "#151334"),
+      sw("#A9E5CF", "#151334", "#151334", "#FFE14D", "#FFFFFF", "#151334"),
+    ],
+    palette: ["#4F3BFF", "#D7F27A", "#FF5C39", "#FFE14D"],
+    pattern: "grid",
+    stickers: ["emoji:🤖", "emoji:🔥", "emoji:💀", "emoji:🔑", "emoji:🚀", "sparkle"],
+  },
+  {
     id: "enseigne",
     name: "Enseigne",
     hint: "Capitales serrées, couleurs vives, smileys",
@@ -339,6 +356,7 @@ export const THEME_FOR_TYPE: Record<WrapType, string> = {
   solo: "collage",
   github: "github",
   basket: "cartoon",
+  vibe: "bureau",
 };
 
 export const DEFAULT_THEME_ID = "whatsapp";
