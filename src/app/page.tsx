@@ -26,7 +26,7 @@ const STEPS = [
   { pill: "bg-pink", icon: Send, title: "Partagez en story", text: "Images HD ou vidéo avec musique, partage direct sur WhatsApp, ou un lien à envoyer." },
 ];
 
-const MARQUEE = ["100 % privé", "Sans IA", "Prêt en 2 minutes", "Mobile Money", "Stories HD", "Fait au Bénin"];
+const MARQUEE = ["100 % privé", "Sans IA", "Prêt en 2 minutes", "Stories HD"];
 
 export default function Home() {
   return (
@@ -151,13 +151,13 @@ export default function Home() {
               </h2>
               <p className="mx-auto mt-4 max-w-md text-muted">Des exemples imaginaires. Chaque type de Wrap arrive dans son style, et vous pouvez en changer.</p>
             </div>
-            <div className="mt-10 rounded-[2rem] bg-sun p-3 sm:p-5">
+            <div className="mt-10 rounded-4xl bg-sun p-3 sm:p-5">
               <TemplateRow />
             </div>
           </section>
 
           {/* Privacy */}
-          <section className="grid gap-8 rounded-[2rem] bg-ink p-8 text-white sm:p-12 md:grid-cols-[1.3fr_1fr] md:items-center">
+          <section className="grid gap-8 rounded-4xl bg-ink p-8 text-white sm:p-12 md:grid-cols-[1.3fr_1fr] md:items-center">
             <div>
               <span className="pill bg-mint">
                 <ShieldCheck className="h-3.5 w-3.5" />
