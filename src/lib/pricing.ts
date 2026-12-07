@@ -71,3 +71,22 @@ export function isExportFormat(value: unknown): value is ExportFormat {
  * one running create and export without spending credits until it ends.
  */
 export const LEGACY_SUBSCRIPTION = { key: "subscription", days: 30 } as const;
+
+/**
+ * WrapCraft Pro: a monthly pass for businesses and event organisers. It gives
+ * private links (with their QR codes) to a wrap, and custom wraps on request.
+ * The people who open a link make the wrap for free, in full and in every
+ * format, up to `wraps` wraps per 30 days. Sold on Chariow as a "license"
+ * product, 30 days at a time (a payment while a pass runs adds 30 days to it).
+ *
+ * The amount must match the Chariow product's price.
+ */
+export const BUSINESS_PASS = { key: "business", credits: 0, amount: 25000, days: 30, wraps: 300, env: "CHARIOW_PRODUCT_BUSINESS" } as const;
+
+/** What a payment can buy: a credit pack or the Pro pass. */
+export type Product = CreditPack | typeof BUSINESS_PASS;
+
+
+export function findProduct(key: unknown): Product | undefined {
+  return key === BUSINESS_PASS.key ? BUSINESS_PASS : findPack(key);
+}

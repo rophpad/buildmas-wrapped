@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { CREDIT_COSTS, creditLabel } from "@/lib/pricing";
+import { pendingLink } from "@/lib/wrap/link-pass";
 
 type Account = { signedIn: boolean; credits: number; subscribed: boolean };
 
@@ -20,9 +21,15 @@ export function useCreateNote() {
  */
 export function CreditNote({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
+  // Opened from a business's link: the wrap is theirs to offer.
+  const [sponsor, setSponsor] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
+    const link = pendingLink();
+    // Read once on arrival: sessionStorage is not there during the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (link) setSponsor(link.business);
     fetch("/api/compte", { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<Account>) : null))
       .then((json) => alive && setAccount(json))
@@ -33,6 +40,6 @@ export function CreditNote({ children }: { children: React.ReactNode }) {
   }, []);
 
   const cost = CREDIT_COSTS.wrap;
-  const note = account?.subscribed ? "Inclus dans votre abonnement." : account && account.credits >= cost ? `${creditLabel(cost)} · il en restera ${account.credits - cost}` : DEFAULT;
+  const note = sponsor ? `Offert par ${sponsor}` : account?.subscribed ? "Inclus dans votre abonnement." : account && account.credits >= cost ? `${creditLabel(cost)} · il en restera ${account.credits - cost}` : DEFAULT;
   return <Note.Provider value={note}>{children}</Note.Provider>;
 }

@@ -28,7 +28,7 @@ import {
 import { useRef, useState } from "react";
 import { uploadPhoto } from "@/lib/photos";
 import { cycleSentence, duplicateElement, moveLayer, removeElement, updateElement } from "@/lib/wrap/ops";
-import { FONTS, getTheme, resolveColor } from "@/lib/wrap/themes";
+import { FONTS, resolveColor, themeOf } from "@/lib/wrap/themes";
 import type { Element, FontValue, Slide, Wrap } from "@/lib/wrap/types";
 
 type Props = {
@@ -47,7 +47,7 @@ type Props = {
 
 /** Contextual toolbar shown above the canvas. */
 export function ContextBar({ wrap, slide, slideIndex, selected, apply, select, onOpenEdit, onOpenDesign, slideActions, canArrange = true }: Props) {
-  const theme = getTheme(wrap.themeId);
+  const theme = themeOf(wrap);
   const color = (token: string | null | undefined) => (token ? resolveColor(token, theme, slide.swatch) : "transparent");
 
   if (!selected) {

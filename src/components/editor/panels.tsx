@@ -9,7 +9,7 @@ import { factBlock, layoutsFor, TEXT_PRESETS } from "@/lib/wrap/generate";
 import { addElements, cycleSentence, restyle, switchLayout, updateElement } from "@/lib/wrap/ops";
 import { styleOf, stylesFor } from "@/lib/wrap/styles";
 import { StylePicker } from "@/components/create/StylePicker";
-import { getTheme, swatchFor, THEMES } from "@/lib/wrap/themes";
+import { swatchFor, THEMES, themeOf } from "@/lib/wrap/themes";
 import { CANVAS_W, type ChartKind, type Element, type Slide, uid, type Wrap } from "@/lib/wrap/types";
 
 export type PanelId = "modeles" | "themes" | "stats" | "texte" | "photos" | "deco";
@@ -69,7 +69,7 @@ function TemplatesPanel(props: PanelProps) {
   const { wrap, slide, apply } = props;
   const [base, layout] = slide.templateId.split("/");
   const layouts = layoutsFor(wrap, base);
-  const theme = getTheme(wrap.themeId);
+  const theme = themeOf(wrap);
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -185,7 +185,7 @@ function ThemesPanel({ wrap, apply }: PanelProps) {
       <StyleSection wrap={wrap} apply={apply} />
       <PanelTitle>Un thème change les couleurs et les polices</PanelTitle>
       <div className="grid grid-cols-2 gap-3">
-        {THEMES.map((theme) => {
+        {[...(wrap.theme ? [wrap.theme] : []), ...THEMES].map((theme) => {
           const active = wrap.themeId === theme.id;
           return (
             <button
@@ -366,7 +366,7 @@ const EMOJIS = ["❤️", "😂", "🥰", "🔥", "✨", "🎉", "🎁", "🎄",
 const STICKER_ICONS: Record<string, LucideIcon> = { star: Star, sparkle: Sparkle, heart: Heart, burst: Sun, bubble: MessageCircle, squiggle: Waves, eyes: Eye, ticks: CheckCheck, flower: Flower2, bolt: Zap, ball: Volleyball, hoop: Goal, sneaker: Footprints, jersey: Shirt, hand: Hand, whistle: Megaphone, trophy: Trophy, stopwatch: Timer, smiley: Smile, spike: Sparkle };
 
 function DecoPanel(props: PanelProps) {
-  const theme = getTheme(props.wrap.themeId);
+  const theme = themeOf(props.wrap);
   const swatch = swatchFor(theme, props.slide.swatch);
   const addSticker = (stickerId: string) => add(props, [{ id: uid("e"), kind: "sticker", stickerId, x: 440, y: 860, w: 200, rotation: 0, color: "$accent" }]);
   return (

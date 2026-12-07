@@ -1,6 +1,12 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "wrap", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "wrap", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    {
+      "name": "wrap-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["APP_URL=", "DATABASE_URL=", "CHARIOW_API_KEY=", "CHARIOW_PULSE_SECRET=", "RESEND_API_KEY=", "EMAIL_FROM=", "CLOUDINARY_URL=", "GITHUB_TOKEN=", "npm", "run", "dev"],
+      "port": 3000
+    }
   ]
 }

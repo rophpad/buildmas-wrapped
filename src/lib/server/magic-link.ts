@@ -8,9 +8,9 @@ function hash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-const INSIDE = /^\/(mes-wraps|compte|editeur\/[\w-]+|creer(\/[\w-]+)?)(\?[\w=&-]*)?$/;
+const INSIDE = /^\/(mes-wraps|compte|editeur\/[\w-]+|creer(\/[\w-]+)?|pro(\/[\w-]+)?|admin(\/[\w-]+)*)(\?[\w=&-]*)?$/;
 
-/** A path inside the app (my wraps, the account, an editor, a create page), or null. */
+/** A path inside the app (my wraps, the account, an editor, a create page, the Pro and admin pages), or null. */
 export function insidePath(path: unknown) {
   return typeof path === "string" && INSIDE.test(path) ? path : null;
 }

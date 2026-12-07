@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ChariowError } from "@/lib/server/chariow";
-import { findPack } from "@/lib/pricing";
+import { BUSINESS_PASS, findProduct } from "@/lib/pricing";
 import { PHONE_COUNTRIES } from "@/lib/server/config";
 import { insidePath } from "@/lib/server/magic-link";
 import { createCheckout } from "@/lib/server/payments";
@@ -18,7 +18,7 @@ function text(formData: FormData, name: string, max: number) {
 
 export async function startCheckout(_state: FormState, formData: FormData): Promise<FormState> {
   const wrapId = text(formData, "wrapId", 40);
-  const pack = findPack(text(formData, "pack", 20));
+  const pack = findProduct(text(formData, "pack", 20));
   // A create page to go back to once the credits are there.
   const back = insidePath(text(formData, "suite", 80));
   const email = normalizeEmail(formData.get("email"));
@@ -30,6 +30,7 @@ export async function startCheckout(_state: FormState, formData: FormData): Prom
 
   if (wrapId && !UUID.test(wrapId)) return { error: "Wrap introuvable. Revenez à l'éditeur et réessayez." };
   if (!pack) return { error: "Choisissez un pack de crédits." };
+  if (pack.key === BUSINESS_PASS.key && wrapId) return { error: "Demande invalide." };
   if (!firstName || !lastName) return { error: "Indiquez votre prénom et votre nom." };
   if (!email) return { error: "Indiquez une adresse e-mail valide." };
   if (!PHONE_COUNTRIES.some((c) => c.code === countryCode)) return { error: "Choisissez le pays de votre numéro." };
@@ -48,7 +49,7 @@ export async function startCheckout(_state: FormState, formData: FormData): Prom
     const outcome = await createCheckout({ pack, wrapId: wrapId || undefined, email, firstName, lastName, phone: { number: phoneNumber, countryCode }, customerIp, discountCode });
     if (outcome.kind === "missing") return { error: "Wrap introuvable." };
     if (outcome.kind === "other_account") return { error: "Ce Wrap appartient à un autre compte. Connectez-vous avec la bonne adresse." };
-    if (outcome.kind === "already_purchased") return { error: "Le paiement n'a pas pu démarrer pour cette adresse. Écrivez-nous pour acheter des crédits." };
+    if (outcome.kind === "already_purchased") return { error: "Le paiement n'a pas pu démarrer pour cette adresse. Écrivez-nous pour finaliser votre achat." };
     // The e-mail typed here proves nothing: only a browser already signed in to
     // that account goes on with the credits. Anyone else opens the link e-mailed to it.
     const session = await getSession();

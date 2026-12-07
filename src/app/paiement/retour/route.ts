@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { BUSINESS_PASS } from "@/lib/pricing";
 import { insidePath } from "@/lib/server/magic-link";
 import { syncPayment } from "@/lib/server/payments";
 import { getSession } from "@/lib/server/session";
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
     if (result.status === "failed" || result.status === "abandoned") {
       // Still the way back to where the buyer was, for the next try.
       const again = insidePath((await getSession()).checkoutReturn);
+      if (product === BUSINESS_PASS.key) redirect("/paiement?pass=business&erreur=paiement-annule");
       redirect(`/paiement?erreur=paiement-annule&pack=${encodeURIComponent(product)}${wrapId ? `&wrap=${wrapId}` : again ? `&suite=${encodeURIComponent(again)}` : ""}`);
     }
     redirect(waiting);

@@ -5,13 +5,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/PageShell";
 import { formatPrice } from "@/lib/format";
-import { CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack, packUses } from "@/lib/pricing";
+import { BUSINESS_PASS, CREDIT_COSTS, CREDIT_PACKS, creditLabel, findPack, packUses } from "@/lib/pricing";
 import { insidePath } from "@/lib/server/magic-link";
 import { accountUser } from "@/lib/server/payments";
 import { canEditWrap, findWrap } from "@/lib/server/wraps";
 import { CheckoutForm } from "./CheckoutForm";
 
-export const metadata: Metadata = { title: "Acheter des crédits", robots: { index: false } };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const { pass } = await searchParams;
+  return { title: pass === BUSINESS_PASS.key ? "Le pass WrapCraft Pro" : "Acheter des crédits", robots: { index: false } };
+}
 
 const ERRORS: Record<string, string> = {
   paiement: "Nous n'avons pas pu vérifier le paiement. Réessayez.",
@@ -24,8 +27,20 @@ function packNote(credits: number) {
 }
 
 async function Checkout({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { wrap: wrapId, erreur, pack: packParam, suite } = await searchParams;
+  const { wrap: wrapId, erreur, pack: packParam, suite, pass } = await searchParams;
   await io(); // DB and session reads below must run per request.
+  if (pass === BUSINESS_PASS.key) {
+    const user = await accountUser();
+    const offer = { key: BUSINESS_PASS.key, name: `Pass Pro · ${BUSINESS_PASS.days} jours`, price: formatPrice(BUSINESS_PASS.amount), note: `${BUSINESS_PASS.wraps} Wraps offerts à votre public, liens et QR codes illimités, Wraps sur mesure.` };
+    return (
+      <>
+        <h1 className="display text-4xl sm:text-5xl">Le pass WrapCraft Pro</h1>
+        <p className="mt-2 text-muted">30 jours de liens et de QR codes vers vos Wraps. Payé une fois, sans renouvellement automatique : un nouveau paiement ajoute 30 jours.</p>
+        {typeof erreur === "string" && ERRORS[erreur] && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{ERRORS[erreur]}</p>}
+        <CheckoutForm wrapId="" back="/pro/tableau" email={user?.email ?? ""} packs={[offer]} selected={offer.key} pass />
+      </>
+    );
+  }
   const wrap = typeof wrapId === "string" ? await findWrap(wrapId) : null;
   if (typeof wrapId === "string" && (!wrap || !(await canEditWrap(wrap)))) {
     return (
@@ -40,7 +55,7 @@ async function Checkout({ searchParams }: { searchParams: Promise<Record<string,
   }
   const user = await accountUser();
   const selected = findPack(packParam) ?? CREDIT_PACKS[0];
-  const packs = CREDIT_PACKS.map((pack) => ({ key: pack.key, credits: pack.credits, price: formatPrice(pack.amount), note: packNote(pack.credits) }));
+  const packs = CREDIT_PACKS.map((pack) => ({ key: pack.key, name: `${pack.credits} crédits`, price: formatPrice(pack.amount), note: packNote(pack.credits) }));
   return (
     <>
       <h1 className="display text-4xl sm:text-5xl">Achetez des crédits</h1>

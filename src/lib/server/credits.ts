@@ -47,12 +47,15 @@ export async function addCredits(userId: string, amount: number, reason: "pack" 
   return credits;
 }
 
-/** The credit that opened a wrap, by whichever account. */
+/**
+ * What opened a wrap: a credit, by whichever account, or a business's pass
+ * (reason "link": a wrap made from its link, open to whoever has it).
+ */
 async function openingOf(wrapId: string) {
   const [event] = await db()
-    .select({ id: creditEvents.id, userId: creditEvents.userId, fingerprint: creditEvents.fingerprint })
+    .select({ id: creditEvents.id, userId: creditEvents.userId, fingerprint: creditEvents.fingerprint, reason: creditEvents.reason })
     .from(creditEvents)
-    .where(and(eq(creditEvents.wrapId, wrapId), eq(creditEvents.reason, "wrap")))
+    .where(and(eq(creditEvents.wrapId, wrapId), inArray(creditEvents.reason, ["wrap", "link"])))
     .limit(1);
   return event ?? null;
 }
@@ -79,9 +82,11 @@ export async function fitsWrap(wrapId: string, fingerprint: string | undefined) 
 
 /** Whether this account has opened this wrap in full (every slide visible): this id, with this data. */
 export async function hasOpened(user: User | null, wrapId: string, fingerprint?: string) {
+  const event = await openingOf(wrapId);
+  // Paid by a business's pass: open for whoever has this wrap, signed in or not.
+  if (event?.reason === "link") return sameWrap(event, fingerprint);
   if (!user) return false;
   if (isSubscribed(user)) return true;
-  const event = await openingOf(wrapId);
   return !!event && event.userId === user.id && (await sameWrap(event, fingerprint));
 }
 
@@ -124,8 +129,14 @@ export async function openWrap(user: User, wrapId: string, fingerprint: string, 
   return { kind: "ok", charged: cost, credits: left };
 }
 
-/** Export formats this account has paid for on a wrap. Only the wrap's id is known here. */
-export async function unlockedFormats(user: User | null, wrapId: string): Promise<ExportFormat[]> {
+/**
+ * Export formats this account has paid for on a wrap. Only the wrap's id is
+ * known here. A wrap paid by a business's pass has them all, for whoever has
+ * it (`fingerprint`: the digest of the wrap the browser has).
+ */
+export async function unlockedFormats(user: User | null, wrapId: string, fingerprint?: string): Promise<ExportFormat[]> {
+  const event = await openingOf(wrapId);
+  if (event?.reason === "link" && fingerprint && (await sameWrap(event, fingerprint))) return ["images", "video"];
   if (!user) return [];
   const rows = await db()
     .select({ reason: creditEvents.reason })

@@ -9,6 +9,7 @@ const NAV = [
   { href: "/creer", label: "Créer" },
   { href: "/#modeles", label: "Modèles" },
   { href: "/#prix", label: "Prix" },
+  { href: "/pro", label: "Pro" },
   { href: "/confidentialite", label: "Confidentialité" },
 ];
 
@@ -64,7 +65,7 @@ export function SiteFooter() {
         </div>
         <FooterColumn title="Créer" links={[["/creer/whatsapp?type=couple", "Wrap couple"], ["/creer/whatsapp?type=group", "Wrap groupe"], ["/creer/basket", "Wrap basketteur"], ["/creer/vibe-coder", "Wrap vibe coder"], ["/creer/devfest", "Wrap DevFest"], ["/creer/mon-annee", "Mon année à moi"], ["/creer/github", "Wrap GitHub"], ["/creer", "Tous les types"]]} />
         <FooterColumn title="Aide" links={[["/guide-whatsapp", "Exporter une discussion"], ["/confidentialite", "Confidentialité"], ["/#prix", "Prix"]]} />
-        <FooterColumn title="Compte" links={[["/mes-wraps", "Mes Wraps"], ["/compte", "Mon compte"]]} />
+        <FooterColumn title="Compte" links={[["/mes-wraps", "Mes Wraps"], ["/compte", "Mon compte"], ["/pro", "WrapCraft Pro"], ["/pro/tableau", "Espace Pro"]]} />
       </div>
       <p className="border-t border-white/10 py-5 text-center text-xs text-white/50">© 2026 WrapCraft · Fait au Bénin</p>
     </footer>

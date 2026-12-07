@@ -1,15 +1,17 @@
 "use client";
 
-import { Check, Coins, LoaderCircle, LockKeyhole } from "lucide-react";
+import { BadgeCheck, Check, Coins, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useActionState, useState } from "react";
 import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES } from "@/lib/server/config";
 import type { FormState } from "@/lib/server/validation";
 import { startCheckout } from "./actions";
 
-type Pack = { key: string; credits: number; price: string; note: string };
-type Props = { wrapId: string; back: string; email: string; packs: Pack[]; selected: string };
+type Pack = { key: string; name: string; price: string; note: string };
+/** `pass`: the Pro pass is bought, not credits. */
+type Props = { wrapId: string; back: string; email: string; packs: Pack[]; selected: string; pass?: boolean };
 
-export function CheckoutForm({ wrapId, back, email, packs, selected }: Props) {
+export function CheckoutForm({ wrapId, back, email, packs, selected, pass = false }: Props) {
+  const Icon = pass ? BadgeCheck : Coins;
   const [state, action, pending] = useActionState<FormState, FormData>(startCheckout, null);
   const [choice, setChoice] = useState(selected);
   const pack = packs.find((entry) => entry.key === choice) ?? packs[0];
@@ -18,7 +20,7 @@ export function CheckoutForm({ wrapId, back, email, packs, selected }: Props) {
       {wrapId && <input type="hidden" name="wrapId" value={wrapId} />}
       {back && <input type="hidden" name="suite" value={back} />}
       <fieldset className="grid gap-2 sm:grid-cols-2">
-        <legend className="sr-only">Pack de crédits</legend>
+        <legend className="sr-only">{pass ? "Offre" : "Pack de crédits"}</legend>
         {packs.map((entry) => {
           const on = entry.key === pack.key;
           return (
@@ -26,8 +28,8 @@ export function CheckoutForm({ wrapId, back, email, packs, selected }: Props) {
               <input type="radio" name="pack" value={entry.key} checked={on} onChange={() => setChoice(entry.key)} className="sr-only" />
               {on && <Check className="absolute right-4 top-4 h-5 w-5 text-brand-deep" />}
               <span className="flex items-center gap-2 font-bold">
-                <Coins className="h-4 w-4 text-brand-deep" />
-                {entry.credits} crédits
+                <Icon className="h-4 w-4 text-brand-deep" />
+                {entry.name}
               </span>
               <span className="display mt-2 block text-3xl">{entry.price}</span>
               <span className="mt-1 block text-sm text-muted">{entry.note}</span>
@@ -49,7 +51,7 @@ export function CheckoutForm({ wrapId, back, email, packs, selected }: Props) {
       <label>
         <span className="text-sm font-medium">E-mail</span>
         <input name="email" type="email" required defaultValue={email} autoComplete="email" className="field mt-1" />
-        <span className="mt-1 block text-xs text-muted">Vos crédits sont ajoutés au compte de cette adresse. Pas de mot de passe.</span>
+        <span className="mt-1 block text-xs text-muted">{pass ? "Le pass est ajouté au compte de cette adresse. Pas de mot de passe." : "Vos crédits sont ajoutés au compte de cette adresse. Pas de mot de passe."}</span>
       </label>
       <div>
         <span className="text-sm font-medium">Téléphone (Mobile Money)</span>

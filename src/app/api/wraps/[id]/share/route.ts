@@ -12,9 +12,10 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/wraps/[id]
   const row = await findWrap(id);
   if (!row || !(await canEditWrap(row))) return Response.json({ error: "Introuvable" }, { status: 404 });
   // The link shows the stored slides: they must be the wrap the credits were spent on.
-  if (!(await fitsWrap(id, await fingerprint(row.document)))) return Response.json({ error: "Accès refusé" }, { status: 403 });
+  const print = await fingerprint(row.document);
+  if (!(await fitsWrap(id, print))) return Response.json({ error: "Accès refusé" }, { status: 403 });
   const user = await currentUser();
-  if (!row.unlocked.length && !isSubscribed(user) && !(await unlockedFormats(user, id)).length) return Response.json({ error: "Débloquez d'abord un export de ce Wrap." }, { status: 402 });
+  if (!row.unlocked.length && !isSubscribed(user) && !(await unlockedFormats(user, id, print)).length) return Response.json({ error: "Débloquez d'abord un export de ce Wrap." }, { status: 402 });
   const updated = await enableShare(row);
   return Response.json({ url: shareUrl(updated) });
 }

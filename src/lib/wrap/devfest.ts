@@ -1,6 +1,5 @@
-import { badge, bigWord, DEVFEST_BLUE, DEVFEST_GREEN, DEVFEST_RED, DEVFEST_YELLOW, type Header, mood, opening, power, quote, type Role, takeaway } from "./conference";
-import { Deck } from "./manual";
-import { THEME_FOR_TYPE } from "./themes";
+import { DEVFEST_BLUE, DEVFEST_GREEN, DEVFEST_RED, DEVFEST_YELLOW } from "./conference";
+import { emptyQuiz, generateQuizWrap, placeName, type QuizDefinition, type QuizQuestion, type QuizRole, type QuizStep, quizProfile, quizQuestions } from "./quiz";
 import type { Wrap } from "./types";
 
 /*
@@ -10,43 +9,16 @@ import type { Wrap } from "./types";
  * day (which is your profile), the sentence you kept saying, what you take
  * home, and the day in one emoji. A few also take the user's own words.
  *
- * The last slide is the attendee's badge, with their answers on it.
+ * The last slide is the attendee's badge, with their answers on it. The quiz
+ * engine (quiz.ts) makes the slides; this is its DevFest definition.
  */
 
 const YEAR = 2026;
 export const DEVFEST_TITLE = `Mon DevFest ${YEAR}`;
 
-type Layout = "word" | "power" | "quote" | "takeaway" | "mood";
-
-type Choice = {
-  id: string;
-  /** The answer, as offered in the quiz. */
-  label: string;
-  /** What the slide shows in big letters (on the super-power: the profile's name). */
-  word: string;
-  /** Takes the place of the question's emoji. */
-  emoji?: string;
-  line: string;
-  /** Its line on the badge, when the question has one. */
-  short?: string;
-};
-
-type Question = {
-  key: string;
-  /** The question, as asked in the quiz. */
-  title: string;
-  /** Above the answer on its slide. */
-  head: string;
-  emoji: string;
-  layout: Layout;
-  /** Answers vary from one person to the next: the quiz also takes the user's own words, with this sentence on the slide. */
-  open?: { placeholder: string; line: string };
-  choices: Choice[];
-};
-
 /** What was on your badge: not a slide of its own, it colours the cover and the badge. */
 /** `backdrop`: the theme swatch behind the badge, in another colour than the role's so the badge stands out. */
-const ROLES: (Role & { id: string; backdrop: number })[] = [
+const ROLES: QuizRole[] = [
   { id: "public", label: "Participant", color: DEVFEST_BLUE, ink: "#FFFFFF", icon: "🧑‍💻", backdrop: 2 },
   { id: "speaker", label: "Speaker", color: DEVFEST_RED, ink: "#FFFFFF", icon: "🎤", backdrop: 0 },
   { id: "orga", label: "Orga", color: DEVFEST_GREEN, ink: "#FFFFFF", icon: "🛠️", backdrop: 2 },
@@ -56,13 +28,14 @@ const ROLES: (Role & { id: string; backdrop: number })[] = [
 
 const ROLE_QUESTION = { key: "role", title: "Sur ton badge, il y avait écrit…" };
 
-const QUESTIONS: Question[] = [
+const QUESTIONS: QuizStep[] = [
   {
     key: "premiere",
     title: "Première fois au DevFest ?",
     head: "Ton DevFest, c'était…",
     emoji: "🎟️",
     layout: "word",
+    badge: "Statut",
     choices: [
       { id: "oui", label: "Oui, toute première fois", word: "Ta première fois", emoji: "🐣", line: "Bienvenue dans la famille. Tu ne repartiras pas indemne.", short: "1re fois" },
       { id: "habitue", label: "Non, je suis un habitué", word: "Comme d'hab'", emoji: "🔁", line: "Tu connais le chemin, les meilleures places et l'heure exacte du café.", short: "habitué" },
@@ -75,6 +48,7 @@ const QUESTIONS: Question[] = [
     head: "Ton super-pouvoir du jour",
     emoji: "⚡",
     layout: "power",
+    badge: "Super-pouvoir",
     choices: [
       { id: "notes", label: "Prendre des notes plus vite que le speaker", word: "Le scribe", emoji: "✍️", line: "Tes notes sont meilleures que les slides. Le speaker te les a demandées.", short: "les notes" },
       { id: "prises", label: "Trouver toutes les prises électriques", word: "Le chasseur de prises", emoji: "🔌", line: "Batterie à 100 % toute la journée. Les autres te regardaient avec envie.", short: "les prises" },
@@ -105,6 +79,7 @@ const QUESTIONS: Question[] = [
     head: "Ce que tu ramènes à la maison",
     emoji: "🛍️",
     layout: "takeaway",
+    badge: "Je ramène",
     open: { placeholder: "Une idée de projet pour lundi", line: "Noté. Tu vas la ressortir en réunion dès lundi." },
     choices: [
       { id: "idee", label: "Une idée de projet", word: "Une idée de projet", line: "Elle est géniale. Tu commences ce week-end. Ou le suivant.", short: "une idée" },
@@ -120,6 +95,7 @@ const QUESTIONS: Question[] = [
     head: "Ton DevFest en un emoji",
     emoji: "✨",
     layout: "mood",
+    badge: "Humeur",
     choices: [
       { id: "cerveau", label: "🤯 Cerveau en surchauffe", word: "Cerveau en surchauffe", emoji: "🤯", line: "Trop d'infos, pas assez de place. Une semaine pour tout digérer.", short: "en surchauffe" },
       { id: "feu", label: "🔥 En feu", word: "En feu", emoji: "🔥", line: "Une journée en feu, du premier talk au dernier selfie.", short: "en feu" },
@@ -131,18 +107,31 @@ const QUESTIONS: Question[] = [
   },
 ];
 
-/** With no super-power picked. */
-const CURIOUS = { emoji: "🧭", title: "Le curieux", line: "Un talk, un stand, un café, un selfie : tu as goûté à tout." };
+export const DEVFEST_DEFINITION: QuizDefinition = {
+  id: "devfest",
+  type: "devfest",
+  title: DEVFEST_TITLE,
+  intro: "Six questions, un tap chacune. Ton DevFest en 7 slides, prêt à partager.",
+  cover: "Mon\nDevFest",
+  year: String(YEAR),
+  event: "DevFest",
+  place: { label: "La ville de ton DevFest", placeholder: "Lomé" },
+  coverLine: "Ma journée au {event}. Sans démo live, promis.",
+  roles: { title: ROLE_QUESTION.title, options: ROLES },
+  questions: QUESTIONS,
+  profile: { key: "pouvoir", label: "ton super-pouvoir" },
+  // With no super-power picked.
+  fallback: { emoji: "🧭", title: "Le curieux", line: "Un talk, un stand, un café, un selfie : tu as goûté à tout." },
+  badge: { subtitle: `${YEAR} · accès toutes salles`, footer: "Valable jusqu'au prochain DevFest. Café illimité." },
+  themeId: "devfest",
+};
 
 /* ------------------------------------------------------------------ */
 /* The quiz, as the create screen shows it                              */
 /* ------------------------------------------------------------------ */
 
-/** `open`: the user may also type their own answer, kept as it is in `answers`. */
-export type QuizQuestion = { key: string; title: string; options: { id: string; label: string }[]; open?: { placeholder: string } };
-
-/** The longest answer a user may type. */
-export const OPEN_MAX = 60;
+export type { QuizQuestion };
+export { OPEN_MAX } from "./quiz";
 
 export type DevfestValues = {
   name: string;
@@ -153,10 +142,7 @@ export type DevfestValues = {
   answers: Record<string, string>;
 };
 
-export const DEVFEST_QUIZ: QuizQuestion[] = [
-  { ...ROLE_QUESTION, options: ROLES.map((r) => ({ id: r.id, label: r.label })) },
-  ...QUESTIONS.map((q) => ({ key: q.key, title: q.title, options: q.choices.map((c) => ({ id: c.id, label: c.label })), ...(q.open ? { open: { placeholder: q.open.placeholder } } : {}) })),
-];
+export const DEVFEST_QUIZ: QuizQuestion[] = quizQuestions(DEVFEST_DEFINITION);
 
 export const emptyDevfest = (): DevfestValues => ({ name: "", photo: "", city: "", answers: {} });
 
@@ -168,95 +154,17 @@ export const DEVFEST_SAMPLE: DevfestValues = {
   answers: { role: "public", premiere: "oui", pouvoir: "prises", phrase: "wifi", ramene: "Faire tourner un modèle d'IA sur mon téléphone", emoji: "feu" },
 };
 
-/* ------------------------------------------------------------------ */
-/* From answers to slides                                               */
-/* ------------------------------------------------------------------ */
-
-/** The answer to each question: one of its choices, or on an open question the user's own words. */
-function chosen(answers: Record<string, string>) {
-  return QUESTIONS.flatMap((question) => {
-    const raw = answers[question.key] ?? "";
-    const choice = question.choices.find((c) => c.id === raw);
-    if (choice) return [{ question, choice }];
-    const own = raw.trim().slice(0, OPEN_MAX);
-    if (!question.open || !own) return [];
-    return [{ question, choice: { id: "own", label: own, word: own, line: question.open.line, short: own } satisfies Choice }];
-  });
-}
-
 /** The attendee's profile: their super-power of the day. */
 export function devfestProfile(answers: Record<string, string>) {
-  const pick = QUESTIONS.find((q) => q.key === "pouvoir")!.choices.find((c) => c.id === answers.pouvoir);
-  return pick ? { emoji: pick.emoji ?? "⚡", title: pick.word, line: pick.line } : CURIOUS;
+  return quizProfile(DEVFEST_DEFINITION, answers);
 }
 
 /** "Lomé", "DevFest Lomé" or "devfest lomé 2026" → "DevFest Lomé". */
 export function eventName(city: string) {
-  const place = city
-    .trim()
-    .replace(/^devfest\b\s*/i, "")
-    .replace(/\s*\b(19|20)\d{2}$/, "")
-    .trim();
-  return place ? `DevFest ${place}` : "DevFest";
+  return placeName("DevFest", city);
 }
 
 export function generateDevfestWrap(input: { id: string; values: DevfestValues; themeId?: string }): Wrap {
-  const v = input.values;
-  const name = v.name.trim() || "Moi";
-  const event = eventName(v.city);
-  const role = ROLES.find((r) => r.id === v.answers.role) ?? ROLES[0];
-  const picks = chosen(v.answers);
-  const pick = (key: string) => picks.find((p) => p.question.key === key);
-  const profile = devfestProfile(v.answers);
-  const deck = new Deck();
-  const total = String(picks.length + 2).padStart(2, "0");
-  const top = (): Header => ({ event, right: `${String(deck.slides.length + 1).padStart(2, "0")} / ${total}` });
-
-  // The first three slides are the free ones: the cover, first time or not, the super-power.
-  deck.add("devfest/cover", opening(top(), String(YEAR), name, v.photo, role, `Ma journée au ${event}. Sans démo live, promis.`));
-  for (const { question, choice } of picks) {
-    const icon = choice.emoji ?? question.emoji;
-    const id = `devfest/${question.key}`;
-    if (question.layout === "power") deck.add(id, power(top(), question.head, icon, choice.word, choice.line), 5000);
-    else if (question.layout === "quote") deck.add(id, quote(top(), question.head, choice.word, choice.line));
-    else if (question.layout === "takeaway") deck.add(id, takeaway(top(), question.head, choice.word, choice.line));
-    else if (question.layout === "mood") deck.add(id, mood(top(), question.head, icon, choice.word, choice.line));
-    else deck.add(id, bigWord(top(), question.head, choice.word, icon, choice.line));
-  }
-
-  // The badge: the answers line by line, then the profile.
-  const rows: { label: string; value: string }[] = [];
-  // A typed answer can be long: the badge keeps its first words.
-  const fit = (value: string) => (value.length > 20 ? `${value.slice(0, 21).replace(/\s+\S*$/, "") || value.slice(0, 19)}…` : value);
-  const add = (label: string, value: string) => value && rows.push({ label, value: fit(value) });
-  const short = (key: string) => pick(key)?.choice.short ?? "";
-  add("Statut", short("premiere"));
-  add("Super-pouvoir", short("pouvoir"));
-  add("Je ramène", short("ramene"));
-  add("Humeur", short("emoji"));
-  deck.add("devfest/badge", badge(event, `${YEAR} · accès toutes salles`, name, v.photo, role, rows, profile.title, profile.emoji, "Valable jusqu'au prochain DevFest. Café illimité."), 6000);
-  deck.slides[deck.slides.length - 1].swatch = role.backdrop;
-
-  deck.fact("profile", "ton super-pouvoir", profile.title, profile.emoji);
-  deck.fact("status", "ton DevFest", short("premiere"), "🎟️");
-  deck.fact("mood", "ton humeur", pick("emoji")?.choice.word ?? "", pick("emoji")?.choice.emoji ?? "✨");
-  deck.data.attendee = [{ label: name, value: 1 }];
-  deck.data.event = [{ label: event, value: 1 }];
-
-  const now = new Date().toISOString();
-  return {
-    version: 1,
-    id: input.id,
-    type: "devfest",
-    title: DEVFEST_TITLE,
-    themeId: input.themeId ?? THEME_FOR_TYPE.devfest,
-    period: { from: `${YEAR}-01-01`, to: `${YEAR}-12-31` },
-    people: [],
-    stats: null,
-    data: deck.data,
-    facts: deck.facts,
-    slides: deck.slides,
-    createdAt: now,
-    updatedAt: now,
-  };
+  const { city, ...rest } = input.values;
+  return generateQuizWrap({ id: input.id, values: { ...emptyQuiz(), ...rest, place: city }, definition: DEVFEST_DEFINITION, themeId: input.themeId });
 }

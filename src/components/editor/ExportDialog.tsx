@@ -3,6 +3,7 @@
 import { Check, Copy, Download, Film, Gift as GiftIcon, Images, Link2, LoaderCircle, MessageCircle, Share2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { downloadBlob, fileSlug, renderSlides, shareFiles, zipFiles } from "@/components/slide/export";
+import { countLink } from "@/lib/wrap/link-pass";
 import { track } from "@/lib/analytics";
 import { formatDay } from "@/lib/format";
 import { CREDIT_COSTS, creditLabel, EXPORT_FORMATS, type ExportFormat } from "@/lib/pricing";
@@ -72,6 +73,7 @@ export function ExportDialog({ wrap, paid, unlocked, subscribedUntil, signedIn, 
         setMessage("C'est téléchargé ! Ouvrez le ZIP et postez vos slides en story.");
       }
       track("export_done", { format: mode, slides: visible.length });
+      countLink(wrap.linkSlug, mode === "share" ? "shares" : "exports");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "L'export a échoué. Réessayez.");
     } finally {
@@ -234,6 +236,7 @@ export function ExportDialog({ wrap, paid, unlocked, subscribedUntil, signedIn, 
                       if (url) {
                         setLink(url);
                         track("share_link_created");
+                        countLink(wrap.linkSlug, "shares");
                       } else setMessage("Le lien n'a pas pu être créé. Réessayez.");
                     }}
                   >

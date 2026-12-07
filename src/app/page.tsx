@@ -252,6 +252,16 @@ export default function Home() {
             <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-surface p-4 text-center text-sm text-muted">
               <span className="font-semibold text-ink">Toujours gratuit :</span> l&apos;éditeur, tous les thèmes et l&apos;aperçu en story. Paiement par Mobile Money ou carte, sans abonnement.
             </p>
+            <Link href="/pro" className="mx-auto mt-3 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink p-5 text-white sm:p-6">
+              <span>
+                <span className="block font-bold">Vous organisez un événement ?</span>
+                <span className="text-sm text-white/70">Un lien et un QR code : votre public fait son Wrap, offert par vous.</span>
+              </span>
+              <span className="btn btn-primary">
+                WrapCraft Pro
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </Link>
           </section>
         </div>
       </main>

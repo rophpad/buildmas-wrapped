@@ -4,7 +4,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, CaseUpper, Copy
 import { forwardRef, useRef, useState } from "react";
 import { uploadPhoto } from "@/lib/photos";
 import { cycleSentence, duplicateElement, moveLayer, removeElement, updateElement, updateSlide } from "@/lib/wrap/ops";
-import { COLOR_TOKENS, FONTS, getTheme, resolveColor } from "@/lib/wrap/themes";
+import { COLOR_TOKENS, FONTS, resolveColor, themeOf } from "@/lib/wrap/themes";
 import type { Element, FontValue, Slide, TextElement, Wrap } from "@/lib/wrap/types";
 
 type Props = {
@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function ColorPicker({ value, onChange, wrap, slide, allowNone }: { value: string | null | undefined; onChange: (v: string | null) => void; wrap: Wrap; slide: Slide; allowNone?: boolean }) {
-  const theme = getTheme(wrap.themeId);
+  const theme = themeOf(wrap);
   const custom = value && !value.startsWith("$") ? value : "#ffffff";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -170,7 +170,7 @@ const TextProperties = forwardRef<
   HTMLTextAreaElement,
   { el: TextElement; wrap: Wrap; slide: Slide; patch: (p: Partial<TextElement>, key?: string) => void; apply: Props["apply"] }
 >(function TextProperties({ el, wrap, slide, patch, apply }, ref) {
-  const theme = getTheme(wrap.themeId);
+  const theme = themeOf(wrap);
   const fonts: { value: FontValue; label: string }[] = [
     { value: "$display", label: `Titre du thème (${FONTS[theme.fonts.display].label})` },
     { value: "$body", label: `Texte du thème (${FONTS[theme.fonts.body].label})` },

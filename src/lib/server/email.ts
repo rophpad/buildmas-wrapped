@@ -41,3 +41,22 @@ export function sendCreditsEmail(to: string, url: string, added: number, balance
   const body = `Merci ! ${creditLabel(added)} ${added > 1 ? "ont été ajoutés" : "a été ajouté"} à votre compte : vous en avez ${balance}. Ils servent à créer de nouveaux Wraps et à les exporter en images HD ou en vidéo, sans filigrane. Ce lien vous reconnecte.`;
   return send(to, "Vos crédits WrapCraft sont arrivés", layout("Vos crédits sont là", body, { label: "Ouvrir WrapCraft", url }), url);
 }
+
+const day = (date: Date) => date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+export function sendPassEmail(to: string, url: string, until: Date) {
+  const body = `Merci ! Votre pass WrapCraft Pro est actif jusqu'au ${day(until)}. Créez vos liens et leurs QR codes, et partagez-les à votre public : chacun fait son Wrap, en entier, sans compte. Ce lien vous reconnecte.`;
+  return send(to, "Votre pass WrapCraft Pro est actif", layout("Votre pass Pro est actif", body, { label: "Ouvrir mon espace Pro", url }), url);
+}
+
+export function sendPassReminderEmail(to: string, url: string, until: Date) {
+  const body = `Votre pass WrapCraft Pro se termine le ${day(until)}. Après cette date, vos liens et QR codes ne permettent plus de créer de Wraps. Renouvelez-le pour 30 jours de plus : ils continuent de marcher sans rien changer.`;
+  return send(to, "Votre pass WrapCraft Pro se termine bientôt", layout("Votre pass se termine bientôt", body, { label: "Renouveler mon pass", url }), url);
+}
+
+export function sendCustomWrapEmail(to: string, url: string, title: string, published: boolean, reply?: string | null) {
+  const body = published
+    ? `Votre Wrap sur mesure « ${title} » est prêt. Créez un lien et son QR code depuis votre espace Pro, et partagez-le à votre public.`
+    : `Nous n'avons pas pu préparer votre Wrap sur mesure « ${title} ».${reply ? ` ${reply}` : ""} Vous pouvez envoyer une nouvelle demande depuis votre espace Pro.`;
+  return send(to, published ? "Votre Wrap sur mesure est prêt" : "Votre demande de Wrap sur mesure", layout(published ? "Votre Wrap est prêt" : "À propos de votre demande", body, { label: "Ouvrir mon espace Pro", url }), url);
+}

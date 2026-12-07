@@ -8,7 +8,7 @@ import type { Slide, Wrap } from "@/lib/wrap/types";
 
 const THUMB_W = 64;
 
-const Thumb = memo(function Thumb({ wrap, slide }: { wrap: Pick<Wrap, "themeId" | "data">; slide: Slide }) {
+const Thumb = memo(function Thumb({ wrap, slide }: { wrap: Pick<Wrap, "themeId" | "data" | "theme">; slide: Slide }) {
   return <LazySlide wrap={wrap} slide={slide} width={THUMB_W} />;
 });
 
@@ -28,7 +28,7 @@ export function SlideStrip({ wrap, currentId, onSelect, onMove, onAdd, lockedFro
   const locked = lockedFrom !== undefined;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
-  const thumbWrap = { themeId: wrap.themeId, data: wrap.data };
+  const thumbWrap = { themeId: wrap.themeId, data: wrap.data, theme: wrap.theme };
   // Locked slides are drawn without their content: only their blurred layout shows.
   const drawn = useMemo(() => wrap.slides.map((slide, i) => (lockedFrom !== undefined && i >= lockedFrom ? maskSlide(slide) : slide)), [wrap.slides, lockedFrom]);
 

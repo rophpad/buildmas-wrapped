@@ -6,6 +6,7 @@ import { downloadBlob, fileSlug, shareFiles } from "@/components/slide/export";
 import type { WatermarkMode } from "@/components/slide/SlideStage";
 import { canMakeVideo, renderVideo, videoSeconds } from "@/components/slide/video";
 import { track } from "@/lib/analytics";
+import { countLink } from "@/lib/wrap/link-pass";
 import { MUSIC_TRACKS, decodeMusic, soundtrack, trackLoop } from "@/lib/video/music";
 import type { Slide, Wrap } from "@/lib/wrap/types";
 
@@ -138,6 +139,7 @@ export function VideoExport({ wrap, slides, watermark, locked, onMessage }: Prop
       setResult({ url, blob: video.blob, width: video.width, height: video.height, wrap, choice });
       if (music && !video.sound) onMessage("La vidéo est prête, mais ce navigateur n'a pas pu y mettre la musique.");
       track("export_done", { format: "video", slides: slides.length, music: choice });
+      countLink(wrap.linkSlug, "exports");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         onMessage(error instanceof Error && error.message ? error.message : "La vidéo n'a pas pu être créée. Réessayez.");
@@ -153,6 +155,7 @@ export function VideoExport({ wrap, slides, watermark, locked, onMessage }: Prop
   async function share(video: Result) {
     try {
       const shared = await shareFiles([{ name: fileName, blob: video.blob }], wrap.title);
+      if (shared) countLink(wrap.linkSlug, "shares");
       if (!shared) {
         downloadBlob(video.blob, fileName);
         onMessage("Le partage direct n'est pas disponible ici : la vidéo a été téléchargée.");

@@ -1,5 +1,6 @@
-import { boolean, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { ExportFormat } from "@/lib/pricing";
+import type { QuizDefinition } from "@/lib/wrap/quiz";
 import type { Wrap } from "@/lib/wrap/types";
 
 export const users = pgTable("users", {
@@ -85,7 +86,101 @@ export const creditEvents = pgTable(
     paymentId: uuid("payment_id"),
     /** For a wrap opened with a credit: the digest of the data it was made from (see lib/wrap/fingerprint.ts). */
     fingerprint: text("fingerprint"),
+    /** reason "link": a wrap made from a business's link, paid by its pass (the account is the business's). */
+    linkId: uuid("link_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique("credit_events_wrap_reason").on(table.wrapId, table.reason)],
+  (table) => [unique("credit_events_wrap_reason").on(table.wrapId, table.reason), index("credit_events_user_reason").on(table.userId, table.reason, table.createdAt)],
+);
+
+/*
+ * WrapCraft Pro: a business (an event organiser, a brand) pays a monthly pass
+ * and gets private links, each with its QR code, to a wrap. The people who
+ * open a link make the wrap without an account, see every slide and export it
+ * in every format: the pass pays, up to a number of wraps a month. The
+ * business only ever sees counts, never who made a wrap or what they typed.
+ */
+
+export const businessAccounts = pgTable("business_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Shown to the audience: "Proposé par …". */
+  name: text("name").notNull().default(""),
+  logoUrl: text("logo_url"),
+  /** End of the pass: links work until then. */
+  planUntil: timestamp("plan_until", { withTimezone: true }),
+  /** When the pass's last reminder e-mail was sent, so it goes once per pass. */
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A business's private link to a wrap: /l/{slug}. */
+export const links = pgTable("links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Random and long enough not to be guessed. */
+  slug: text("slug").notNull().unique(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => businessAccounts.userId, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  /** A wrap type of the catalogue ("devfest", "basket"…) or "custom:{id}" for a custom wrap. */
+  kind: text("kind").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What a business asked for in a custom wrap, then the quiz made from it once reviewed. */
+export type CustomRequest = {
+  event: string;
+  questions: { title: string; answers: string[]; open: boolean }[];
+  colors: string[];
+  logoUrl: string;
+  notes: string;
+};
+
+/** A wrap made for one business: requested, then reviewed and published by an admin. */
+export const customWraps = pgTable("custom_wraps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => businessAccounts.userId, { onDelete: "cascade" }),
+  /** requested · published · rejected */
+  status: text("status").notNull().default("requested"),
+  request: jsonb("request").$type<CustomRequest>().notNull(),
+  definition: jsonb("definition").$type<QuizDefinition>(),
+  /** A word to the business when the request is turned down. */
+  reply: text("reply"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+});
+
+/** A link's counts for one month ("2026-12"). Nothing about who. */
+export const linkCounts = pgTable(
+  "link_counts",
+  {
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => links.id, { onDelete: "cascade" }),
+    period: text("period").notNull(),
+    visits: integer("visits").notNull().default(0),
+    created: integer("created").notNull().default(0),
+    exports: integer("exports").notNull().default(0),
+    shares: integer("shares").notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.linkId, table.period] })],
+);
+
+/** How many people picked each option of a link's quiz. A typed answer counts as "own", without its words. */
+export const linkAnswers = pgTable(
+  "link_answers",
+  {
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => links.id, { onDelete: "cascade" }),
+    questionKey: text("question_key").notNull(),
+    optionId: text("option_id").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.linkId, table.questionKey, table.optionId] })],
 );

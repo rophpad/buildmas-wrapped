@@ -105,9 +105,11 @@ export function Editor({ initial, server: initialServer }: Props) {
         // The credits just bought were for this wrap: spend one on it without asking again.
         // The address is read now: this screen may have been kept as it was while the payment page was shown.
         const backFromPayment = new URLSearchParams(window.location.search).has("paye");
-        if (json && backFromPayment && !autoOpened.current && !json.paid && !json.full && json.credits >= CREDIT_COSTS.wrap && needsOpening(initial.slides.length)) {
+        // Made from a business's link while offline: its pass pays, ask again.
+        const fromLink = !!initial.linkSlug && json && !json.full && !json.paid;
+        if (json && !autoOpened.current && (fromLink || (backFromPayment && !json.paid && !json.full && json.credits >= CREDIT_COSTS.wrap && needsOpening(initial.slides.length)))) {
           autoOpened.current = true;
-          void openFull();
+          void openFull(!!fromLink);
         }
       })
       .catch(() => alive && setUnlocking(false));
@@ -218,11 +220,14 @@ export function Editor({ initial, server: initialServer }: Props) {
     router.push(`/paiement?suite=${encodeURIComponent(`/editeur/${wrap.id}?paye=1`)}${pack ? `&pack=${pack}` : ""}`);
   }
 
-  /** Spends a credit to open every slide of this wrap. Returns what went wrong, or null. */
-  async function openFull(): Promise<string | null> {
+  /**
+   * Spends a credit to open every slide of this wrap. Returns what went wrong,
+   * or null. `linkOnly`: only if the business's link still pays for it.
+   */
+  async function openFull(linkOnly = false): Promise<string | null> {
     await saveLocalWrap(wrap);
     try {
-      const response = await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fingerprint: await fingerprint(wrap) }) });
+      const response = await fetch(`/api/wraps/${wrap.id}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fingerprint: await fingerprint(wrap), ...(wrap.linkSlug ? { link: wrap.linkSlug } : {}), ...(linkOnly ? { linkOnly: true } : {}) }) });
       const json = (await response.json().catch(() => null)) as (ServerState & { error?: string }) | null;
       if (!response.ok || !json) {
         // The balance shown was out of date (credits spent elsewhere).
@@ -546,7 +551,7 @@ export function Editor({ initial, server: initialServer }: Props) {
       )}
 
       {exporting && locked && (
-        <OpenDialog wrapId={wrap.id} signedIn={server.signedIn} credits={server.credits} onClose={() => setExporting(false)} onOpen={openFull} onBuyCredits={(pack) => void buyCredits(pack)} />
+        <OpenDialog wrapId={wrap.id} signedIn={server.signedIn} credits={server.credits} onClose={() => setExporting(false)} onOpen={() => openFull()} onBuyCredits={(pack) => void buyCredits(pack)} />
       )}
 
       {exporting && !locked && (

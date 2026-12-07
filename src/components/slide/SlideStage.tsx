@@ -3,7 +3,7 @@
 import Konva from "konva";
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { Circle, Ellipse, Group, Image as KImage, Layer, Line, Path, Rect, Shape, Stage, Star, Text, Transformer } from "react-konva";
-import { getTheme, resolveColor, resolveFont, resolveWeight, type Theme } from "@/lib/wrap/themes";
+import { resolveColor, resolveFont, resolveWeight, type Theme, themeOf } from "@/lib/wrap/themes";
 import {
   CANVAS_H,
   CANVAS_W,
@@ -22,7 +22,7 @@ import { Drawing, DRAWINGS } from "./drawings";
 export type WatermarkMode = "full" | "credit" | "none";
 
 type Props = {
-  wrap: Pick<Wrap, "themeId" | "data"> & { title?: string };
+  wrap: Pick<Wrap, "themeId" | "data" | "theme"> & { title?: string };
   slide: Slide;
   /** On-screen width in CSS pixels; the 1080×1920 scene is scaled to fit. */
   width: number;
@@ -56,7 +56,7 @@ export default function SlideStage({
   onReady,
 }: Props) {
   const fontsVersion = useFontsVersion();
-  const theme = getTheme(wrap.themeId);
+  const theme = themeOf(wrap);
   // Over a photo, the slide's own text is white (and what was drawn in the background colour, dark),
   // whatever the theme: the photo is darkened to match, see Background.
   const onPhoto = Boolean(slide.background.imageUrl);

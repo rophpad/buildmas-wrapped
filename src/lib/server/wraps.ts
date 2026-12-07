@@ -47,7 +47,7 @@ export async function stateFor(row: WrapRow | null, id?: string, print?: string)
   const mark = print && FINGERPRINT.test(print) ? print : row ? await fingerprint(row.document) : undefined;
   const fits = wrapId ? await fitsWrap(wrapId, mark) : true;
   const full = wrapId ? fits && (await hasOpened(user, wrapId, mark)) : subscribed;
-  const bought = wrapId && fits ? await unlockedFormats(user, wrapId) : [];
+  const bought = wrapId && fits ? await unlockedFormats(user, wrapId, mark) : [];
   if (!row) return { exists: false, paid: subscribed, subscribedUntil, signedIn, credits, full, unlocked: bought, canEdit: true, shareUrl: null };
   const canEdit = await canEditWrap(row);
   // Formats opened before they were recorded per account are on the row itself.

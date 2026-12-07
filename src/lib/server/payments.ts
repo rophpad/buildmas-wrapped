@@ -1,20 +1,22 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { payments, users, wraps } from "@/db/schema";
-import { type CreditPack, LEGACY_SUBSCRIPTION } from "@/lib/pricing";
+import { BUSINESS_PASS, LEGACY_SUBSCRIPTION, type Product } from "@/lib/pricing";
+import { extendPass } from "./business";
 import { getSale, initCheckout, isPaidStatus } from "./chariow";
 import { appUrl, requireEnv } from "./config";
 import { addCredits } from "./credits";
 import { db } from "./db";
 import { DEV_SALE_PREFIX, devFallback } from "./dev";
-import { sendCreditsEmail } from "./email";
+import { sendCreditsEmail, sendPassEmail } from "./email";
 import { createMagicLink } from "./magic-link";
 import { currentUser, userForEmail } from "./session";
 import { UUID } from "./validation";
 import { findWrap } from "./wraps";
 
 export type CheckoutDetails = {
-  pack: CreditPack;
+  /** A credit pack, or the Pro pass. */
+  pack: Product;
   /** The wrap being exported, if the payment started from the editor: the buyer is sent back to it. */
   wrapId?: string;
   email: string;
@@ -54,6 +56,17 @@ async function complete(paymentId: string) {
       .update(users)
       .set({ subscribedUntil: sql`greatest(coalesce(${users.subscribedUntil}, now()), now()) + make_interval(days => ${LEGACY_SUBSCRIPTION.days}::int)` })
       .where(eq(users.id, payment.userId));
+    return;
+  }
+  if (payment.product === BUSINESS_PASS.key) {
+    // The Pro pass: 30 more days, from today or from the end of the pass still running.
+    const until = await extendPass(payment.userId, BUSINESS_PASS.days);
+    try {
+      const [user] = await db().select().from(users).where(eq(users.id, payment.userId)).limit(1);
+      if (user) await sendPassEmail(user.email, await createMagicLink(user.id, "/pro/tableau"), until);
+    } catch (error) {
+      console.error("E-mail du pass non envoyé", error);
+    }
     return;
   }
   if (payment.credits <= 0) return console.error("Paiement sans crédits à ajouter", payment.id);

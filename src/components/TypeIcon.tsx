@@ -13,6 +13,7 @@ const ICONS: Record<WrapType, LucideIcon> = {
   basket: Basketball,
   vibe: Bot,
   devfest: Ticket,
+  quiz: Ticket,
 };
 
 export function TypeIcon({ type, className = "h-5 w-5" }: { type: WrapType; className?: string }) {

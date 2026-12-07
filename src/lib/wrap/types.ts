@@ -1,9 +1,10 @@
 import type { ChatStats, Counted } from "@/lib/stats/compute";
+import type { Theme } from "./themes";
 
 export const CANVAS_W = 1080;
 export const CANVAS_H = 1920;
 
-export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github" | "basket" | "vibe" | "devfest";
+export type WrapType = "couple" | "group" | "couple_manual" | "business" | "organisation" | "solo" | "custom" | "github" | "basket" | "vibe" | "devfest" | "quiz";
 
 export type FontKey = "outfit" | "unbounded" | "fredoka" | "anton" | "bricolage" | "caveat" | "playfair" | "archivo" | "inter" | "mono" | "antonio" | "bowlby" | "onest" | "dosis";
 
@@ -148,6 +149,10 @@ export type Wrap = {
   data: Record<string, Counted[]>;
   facts: Fact[];
   slides: Slide[];
+  /** A wrap made for an event in its own colours: its theme, when `themeId` names it. */
+  theme?: Theme;
+  /** Made from a business's link (/l/…): that business pays for it, and counts its exports and shares. */
+  linkSlug?: string;
   /** Hide the small "Fait avec WrapCraft" credit (subscribers). */
   hideCredit?: boolean;
   /** When set, the share link becomes a gift page that opens on a date. */

@@ -14,7 +14,8 @@ export const DEVFEST_BLUE = "#4285F4";
 export const DEVFEST_RED = "#EA4335";
 export const DEVFEST_YELLOW = "#F9AB00";
 export const DEVFEST_GREEN = "#34A853";
-const CORE = [DEVFEST_BLUE, DEVFEST_RED, DEVFEST_YELLOW, DEVFEST_GREEN];
+/** The theme's four colours (DevFest's own in the DevFest theme, a business's in theirs). */
+const CORE = ["$c1", "$c2", "$c3", "$c4"];
 
 const EDGE = 72;
 const WIDE = CANVAS_W - 2 * EDGE;
@@ -82,14 +83,14 @@ function line(value: string, y: number, fitH: number, align: TextElement["align"
 /* ------------------------------------------------------------------ */
 
 /** The cover: "Mon DevFest" and the year in giant letters, the attendee in an arch over a big circle. */
-export function opening(top: Header, year: string, name: string, url: string, role: Role, text: string): Element[] {
+export function opening(top: Header, year: string, name: string, url: string, role: Role, text: string, title = "Mon\nDevFest"): Element[] {
   const frame = { x: 548, y: 960, w: 432, h: 560 };
   const photo: ImageElement = { id: uid("e"), kind: "image", ...frame, rotation: 0, url, mask: "arch", border: null };
   return [
     circle(480, 880, 780, "$accent"),
     ...(url ? [photo] : [arch(frame.x, frame.y, frame.w, frame.h, "$card"), emoji(role.icon, frame.x + 76, frame.y + 170, 280)]),
     ...header(top),
-    write("Mon\nDevFest", 250, 210, { fitH: 440, lineHeight: 0.95 }),
+    write(title, 250, 210, { fitH: 440, lineHeight: 0.95 }),
     write(year, 680, 210, { color: "$accent", oneLine: true, w: 520 }),
     write(name, 1010, 72, { x: EDGE, w: 450, color: "$cardInk", bg: "$card", radius: 48, padding: 26, oneLine: true }),
     write(role.label, 1150, 36, { ...body, x: EDGE, w: 450, color: "$bg", bg: "$ink", radius: 40, padding: 20, uppercase: true, letterSpacing: 2, oneLine: true }),
@@ -184,7 +185,7 @@ function code(x: number, y: number, size: number, seed: string): ShapeElement[] 
 }
 
 /** The last slide: the attendee's badge on its lanyard, with their answers and their profile. */
-export function badge(event: string, year: string, name: string, url: string, role: Role, rows: { label: string; value: string }[], total: string, icon: string, footer: string): Element[] {
+export function badge(event: string, year: string, name: string, url: string, role: Role, rows: { label: string; value: string }[], total: string, icon: string, footer: string, logo?: string): Element[] {
   const x = 120;
   const w = CANVAS_W - 2 * x;
   const top = 300;
@@ -207,7 +208,8 @@ export function badge(event: string, year: string, name: string, url: string, ro
     rect(x, top, w, band, role.color, 48),
     rect(x, top + band - 48, w, 48, role.color, 0),
     rect(CANVAS_W / 2 - 80, top + 26, 160, 26, "$bg", 13),
-    write(event, top + 76, 64, { x: inner, w: innerW, color: role.ink, align: "center", oneLine: true }),
+    ...(logo ? [{ id: uid("e"), kind: "image", x: inner - 20, y: top + 50, w: 110, h: 110, rotation: 0, url: logo, mask: "rounded", border: null } satisfies ImageElement] : []),
+    write(event, top + 76, 64, { x: logo ? inner + 110 : inner, w: logo ? innerW - 220 : innerW, color: role.ink, align: "center", oneLine: true }),
     write(year, top + 150, 30, { ...body, x: inner, w: innerW, color: role.ink, align: "center", oneLine: true, opacity: 0.8 }),
     circle(CANVAS_W / 2 - 130, top + band + 25, 260, "#F0F0F0"),
     ...(url ? [photo] : [emoji(role.icon, CANVAS_W / 2 - 90, top + band + 65, 180)]),

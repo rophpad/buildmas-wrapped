@@ -12,6 +12,8 @@ export const devFallback = {
   chariow: () => IS_DEV && !process.env.CHARIOW_API_KEY,
   /** Emails printed in the terminal and links shown on screen, instead of Resend. */
   email: () => IS_DEV && !process.env.RESEND_API_KEY,
+  /** Every signed-in account may open the admin pages, instead of only ADMIN_EMAILS. */
+  admin: () => IS_DEV && !process.env.ADMIN_EMAILS,
 };
 
 export const DEV_SESSION_SECRET = "wrap-dev-only-session-secret-0123456789abcdef";

@@ -377,12 +377,18 @@ export const THEME_FOR_TYPE: Record<WrapType, string> = {
   basket: "cartoon",
   vibe: "bureau",
   devfest: "devfest",
+  quiz: "devfest",
 };
 
 export const DEFAULT_THEME_ID = "whatsapp";
 
 export function getTheme(id: string) {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
+}
+
+/** A wrap's theme: its own (an event's colours) or one of the themes above. */
+export function themeOf(wrap: { themeId: string; theme?: Theme }) {
+  return wrap.theme && wrap.theme.id === wrap.themeId ? wrap.theme : getTheme(wrap.themeId);
 }
 
 export function swatchFor(theme: Theme, index: number) {
