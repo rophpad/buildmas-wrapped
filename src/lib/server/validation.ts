@@ -13,6 +13,10 @@ export type FormState = {
   success?: string;
   /** Development without Resend: the link that would have been emailed. */
   devLink?: string;
+  /** Development without Resend: the sign-in code that would have been emailed. */
+  devCode?: string;
+  /** The address a sign-in code was sent to: the form then asks for the code. */
+  email?: string;
 } | null;
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -10,7 +10,7 @@ import { answersOf, businessFor, customWrapsOf, LINK_KINDS, linkTarget, linkTota
 import { appUrl } from "@/lib/server/config";
 import { accountUser } from "@/lib/server/payments";
 import type { QuizDefinition } from "@/lib/wrap/quiz";
-import { LoginForm } from "../../connexion/LoginForm";
+import { SignIn } from "../../connexion/SignIn";
 import { toggleLinkAction } from "../actions";
 import { LinkForm } from "./LinkForm";
 import { LinkQr } from "./LinkQr";
@@ -92,8 +92,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
     return (
       <>
         <h1 className="display text-5xl">Espace Pro</h1>
-        <p className="mt-2 text-muted">Connectez-vous avec l&apos;e-mail de votre pass. Pas de mot de passe : on vous envoie un lien.</p>
-        <LoginForm next="/pro/tableau" />
+        <p className="mt-2 text-muted">Connectez-vous avec l&apos;e-mail de votre pass. Pas de mot de passe à retenir.</p>
+        <SignIn next="/pro/tableau" />
         <Link href="/pro" className="btn btn-secondary mt-4">
           Découvrir WrapCraft Pro
         </Link>
