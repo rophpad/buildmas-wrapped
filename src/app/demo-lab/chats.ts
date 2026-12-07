@@ -18,7 +18,6 @@ function seeded(seed: number) {
 type Rand = () => number;
 const pick = <T,>(r: Rand, list: readonly T[]): T => list[Math.floor(r() * list.length)];
 const chance = (r: Rand, p: number) => r() < p;
-const between = (r: Rand, lo: number, hi: number) => lo + r() * (hi - lo);
 /** A log-normal delay, in seconds, around a median. */
 const lag = (r: Rand, median: number, spread = 0.9) => median * Math.exp((r() + r() + r() - 1.5) * 2 * spread);
 
@@ -98,7 +97,6 @@ export function makeChat(plan: ChatPlan): string {
   const lines: Line[] = [];
   const from = Date.UTC(+plan.from.slice(0, 4), +plan.from.slice(5, 7) - 1, +plan.from.slice(8, 10));
   const to = Date.UTC(+plan.to.slice(0, 4), +plan.to.slice(5, 7) - 1, +plan.to.slice(8, 10));
-  const total = plan.members.reduce((sum, m) => sum + m.weight, 0);
   const startHours = plan.startHours;
   const startTotal = startHours.reduce((a, b) => a + b, 0);
 
@@ -158,8 +156,8 @@ export function makeChat(plan: ChatPlan): string {
       const size = Math.min(left, 2 + Math.floor(r() * r() * 26));
       left -= size;
       let hour = hourOf(startHours, startTotal);
-      let minute = Math.floor(r() * 60);
-      let second = Math.floor(r() * 60);
+      const minute = Math.floor(r() * 60);
+      const second = Math.floor(r() * 60);
       let t = day + hour * 3_600_000 + minute * 60_000 + second * 1000;
       let current = who(hour);
       for (let i = 0; i < size; i++) {
