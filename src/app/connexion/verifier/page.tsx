@@ -22,7 +22,7 @@ async function Verification({ searchParams }: { searchParams: Promise<Record<str
         <h1 className="mt-4 display text-4xl">Ce lien n&apos;est plus valable</h1>
         <p className="mt-2 text-muted">Il a expiré ou a déjà été utilisé.</p>
         <Link href="/connexion" className="btn btn-primary mt-5">
-          Recevoir un nouveau lien
+          Recevoir un nouveau code
         </Link>
       </div>
     );

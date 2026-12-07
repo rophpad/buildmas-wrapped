@@ -21,6 +21,10 @@ export const loginTokens = pgTable("login_tokens", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   redirectTo: text("redirect_to").notNull().default("/mes-wraps"),
+  /** The 6-digit code sent with the link, hashed: typed on the page where sign-in started. */
+  codeHash: text("code_hash"),
+  /** Wrong codes typed for this e-mail: the code stops working after a few. */
+  attempts: integer("attempts").notNull().default(0),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

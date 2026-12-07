@@ -33,8 +33,11 @@ async function send(to: string, subject: string, html: string, link: string) {
   if (error) throw new Error(`Échec de l’envoi de l’e-mail : ${error.message}`);
 }
 
-export function sendLoginEmail(to: string, url: string) {
-  return send(to, "Votre lien pour ouvrir WrapCraft", layout("Vos Wraps vous attendent", "Touchez le bouton pour vous connecter. Ce lien sert une seule fois, dans les 30 minutes ; ensuite, vous restez connecté jusqu'à ce que vous vous déconnectiez.", { label: "Ouvrir mes Wraps", url }), url);
+export function sendLoginEmail(to: string, url: string, code: string) {
+  const body = `Votre code de connexion :</p>
+      <p style="font-size:40px;font-weight:900;letter-spacing:10px;margin:0 0 20px;font-family:'Courier New',monospace">${code}</p>
+      <p style="font-size:16px;line-height:1.5;margin:0 0 24px">Tapez-le sur la page où vous l'avez demandé, ou touchez le bouton. Il sert une seule fois, dans les 30 minutes ; ensuite, vous restez connecté jusqu'à ce que vous vous déconnectiez.`;
+  return send(to, `${code} est votre code WrapCraft`, layout("Votre code de connexion", body, { label: "Ouvrir mes Wraps", url }), `${url} (code ${code})`);
 }
 
 export function sendCreditsEmail(to: string, url: string, added: number, balance: number) {

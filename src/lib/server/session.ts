@@ -15,6 +15,8 @@ type SessionData = {
   checkoutReturn: string;
   /** When the cookie was last renewed (ms). */
   renewedAt: number;
+  /** A Google sign-in under way: checked when Google sends the person back. */
+  google?: { state: string; verifier: string; next: string; at: number };
 };
 
 function sessionPassword() {

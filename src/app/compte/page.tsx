@@ -8,7 +8,7 @@ import { formatDay } from "@/lib/format";
 import { creditLabel } from "@/lib/pricing";
 import { accountState } from "@/lib/server/credits";
 import { accountUser } from "@/lib/server/payments";
-import { LoginForm } from "../connexion/LoginForm";
+import { SignIn } from "../connexion/SignIn";
 import { logout } from "../connexion/actions";
 
 export const metadata: Metadata = { title: "Mon compte", robots: { index: false } };
@@ -20,8 +20,8 @@ async function Account() {
     return (
       <>
         <h1 className="display text-5xl">Mon compte</h1>
-        <p className="mt-2 text-muted">Des crédits ? Retrouvez-les avec votre e-mail. Pas de mot de passe : on vous envoie un lien.</p>
-        <LoginForm next="/compte" />
+        <p className="mt-2 text-muted">Des crédits ? Retrouvez-les avec votre e-mail. Pas de mot de passe à retenir.</p>
+        <SignIn next="/compte" />
         <Link href="/paiement?suite=/compte" className="btn btn-secondary mt-4">
           <Coins className="h-4 w-4" />
           Acheter des crédits
