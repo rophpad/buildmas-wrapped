@@ -58,6 +58,15 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/vibe-coder",
   },
   {
+    type: "devfest",
+    title: "Mon DevFest",
+    pitch: "Ton super-pouvoir du jour, ta phrase culte, ce que tu ramènes, ton DevFest en un emoji, et ton badge à partager.",
+    source: "Quiz en 6 questions",
+    slides: "7 slides",
+    tint: "bg-sky text-ink",
+    href: "/creer/devfest",
+  },
+  {
     type: "solo",
     title: "Mon année à moi",
     pitch: "Vos livres, vos films, vos voyages, vos séances de sport : votre année, racontée par vous.",

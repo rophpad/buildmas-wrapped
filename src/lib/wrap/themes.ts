@@ -243,6 +243,25 @@ export const THEMES: Theme[] = [
     stickers: ["emoji:🤖", "emoji:🔥", "emoji:💀", "emoji:🔑", "emoji:🚀", "sparkle"],
   },
   {
+    id: "devfest",
+    name: "DevFest",
+    hint: "Affiches bleu, rouge, jaune, vert, et un badge",
+    look: "flat",
+    fonts: { display: "outfit", body: "onest" },
+    uppercase: false,
+    // Full-bleed core colours; the accent is the big round shape, the card the bubble and the bag.
+    swatches: [
+      sw("#4285F4", "#FFFFFF", "#F9AB00", "#1E1E1E", "#FFFFFF", "#1E1E1E"),
+      sw("#EA4335", "#FFFFFF", "#FFE7A5", "#1E1E1E", "#FFFFFF", "#1E1E1E"),
+      sw("#F9AB00", "#1E1E1E", "#EA4335", "#FFFFFF", "#FFFFFF", "#1E1E1E"),
+      sw("#34A853", "#FFFFFF", "#C3ECF6", "#1E1E1E", "#FFFFFF", "#1E1E1E"),
+      sw("#F0F0F0", "#1E1E1E", "#4285F4", "#FFFFFF", "#1E1E1E", "#FFFFFF"),
+    ],
+    palette: ["#4285F4", "#EA4335", "#F9AB00", "#34A853"],
+    pattern: "none",
+    stickers: ["emoji:🎤", "emoji:💻", "emoji:🎁", "emoji:☕", "emoji:🚀", "sparkle"],
+  },
+  {
     id: "enseigne",
     name: "Enseigne",
     hint: "Capitales serrées, couleurs vives, smileys",
@@ -357,6 +376,7 @@ export const THEME_FOR_TYPE: Record<WrapType, string> = {
   github: "github",
   basket: "cartoon",
   vibe: "bureau",
+  devfest: "devfest",
 };
 
 export const DEFAULT_THEME_ID = "whatsapp";

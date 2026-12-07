@@ -1,4 +1,4 @@
-import { Basketball, Bot, Building2, CalendarHeart, GitBranch, Heart, type LucideIcon, PenLine, Store, UserRound, UsersRound } from "lucide-react";
+import { Basketball, Bot, Building2, CalendarHeart, GitBranch, Heart, type LucideIcon, PenLine, Store, Ticket, UserRound, UsersRound } from "lucide-react";
 import type { WrapType } from "@/lib/wrap/types";
 
 const ICONS: Record<WrapType, LucideIcon> = {
@@ -12,6 +12,7 @@ const ICONS: Record<WrapType, LucideIcon> = {
   github: GitBranch,
   basket: Basketball,
   vibe: Bot,
+  devfest: Ticket,
 };
 
 export function TypeIcon({ type, className = "h-5 w-5" }: { type: WrapType; className?: string }) {
