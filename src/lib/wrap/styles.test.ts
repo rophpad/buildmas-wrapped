@@ -3,7 +3,7 @@ import { renderSentence } from "@/content/sentences";
 import { layoutsFor, SLIDES } from "./generate";
 import { restyle } from "./ops";
 import { sampleWrap } from "./sample";
-import { defaultStyle, styleOf, stylesFor } from "./styles";
+import { defaultStyle, ownThemeId, styleOf, stylesFor, themeChoices } from "./styles";
 import type { Wrap } from "./types";
 
 const base = (templateId: string) => templateId.split("/")[0];
@@ -60,5 +60,15 @@ describe("renderSentence", () => {
     expect(text.charAt(0)).toBe(text.charAt(0).toUpperCase());
     expect(text).not.toMatch(/ [!?:;]/);
     expect(text).not.toMatch(/\d \d/);
+  });
+
+  it("keeps the style's own theme within reach after another theme is picked", () => {
+    const wrap = { ...sampleWrap("couple", undefined, "rendezvous"), themeId: "github" };
+    expect(ownThemeId(wrap)).toBe("rendezvous");
+    const choices = themeChoices(wrap).map((t) => t.id);
+    expect(choices[0]).toBe("rendezvous");
+    expect(new Set(choices).size).toBe(choices.length);
+    expect(choices).toContain("github");
+    expect(themeChoices({ type: "couple" })[0].id).toBe("whatsapp");
   });
 });

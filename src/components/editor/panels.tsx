@@ -7,9 +7,9 @@ import { emojiFiles } from "@/lib/emoji";
 import { uploadPhoto } from "@/lib/photos";
 import { factBlock, layoutsFor, TEXT_PRESETS } from "@/lib/wrap/generate";
 import { addElements, cycleSentence, restyle, switchLayout, updateElement } from "@/lib/wrap/ops";
-import { styleOf, stylesFor } from "@/lib/wrap/styles";
+import { ownThemeId, styleOf, stylesFor, themeChoices } from "@/lib/wrap/styles";
 import { StylePicker } from "@/components/create/StylePicker";
-import { swatchFor, THEMES, themeOf } from "@/lib/wrap/themes";
+import { swatchFor, themeOf } from "@/lib/wrap/themes";
 import { CANVAS_W, type ChartKind, type Element, type Slide, uid, type Wrap } from "@/lib/wrap/types";
 
 export type PanelId = "modeles" | "themes" | "stats" | "texte" | "photos" | "deco";
@@ -149,10 +149,18 @@ function StyleSection({ wrap, apply }: Pick<PanelProps, "wrap" | "apply">) {
   const [asked, setAsked] = useState<string | null>(null);
   if (styles.length < 2 || !wrap.stats) return null;
   const wanted = styles.find((s) => s.id === asked);
+  const style = styles.find((s) => s.id === current);
+  // Another theme recolours the style's slides: tapping the style again gives them back its own colours.
+  const recoloured = wrap.themeId !== ownThemeId(wrap);
+  const choose = (id: string) => {
+    if (id !== current) return setAsked(id);
+    setAsked(null);
+    if (recoloured) apply((w) => ({ ...w, themeId: ownThemeId(w), updatedAt: new Date().toISOString() }));
+  };
   return (
     <div className="mb-8">
       <PanelTitle>Style du Wrap</PanelTitle>
-      <StylePicker styles={styles} value={asked ?? current} onChange={(id) => setAsked(id === current ? null : id)} compact />
+      <StylePicker styles={styles} value={asked ?? current} onChange={choose} compact />
       {wanted ? (
         <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
           <p className="text-muted">Les slides sont refaites en style {wanted.name}. Vos photos et vos slides masquées sont gardées, les textes reviennent à l&apos;original.</p>
@@ -173,7 +181,9 @@ function StyleSection({ wrap, apply }: Pick<PanelProps, "wrap" | "apply">) {
           </div>
         </div>
       ) : (
-        <p className="mt-3 text-sm text-muted">{styles.find((s) => s.id === current)?.hint}</p>
+        <p className="mt-3 text-sm text-muted">
+          {recoloured ? `Aux couleurs du thème ${themeOf(wrap).name}. Touchez ${style?.name} pour retrouver ses couleurs.` : style?.hint}
+        </p>
       )}
     </div>
   );
@@ -185,7 +195,7 @@ function ThemesPanel({ wrap, apply }: PanelProps) {
       <StyleSection wrap={wrap} apply={apply} />
       <PanelTitle>Un thème change les couleurs et les polices</PanelTitle>
       <div className="grid grid-cols-2 gap-3">
-        {[...(wrap.theme ? [wrap.theme] : []), ...THEMES].map((theme) => {
+        {themeChoices(wrap).map((theme) => {
           const active = wrap.themeId === theme.id;
           return (
             <button

@@ -1,4 +1,4 @@
-import { getTheme, THEME_FOR_TYPE } from "./themes";
+import { getTheme, type Theme, THEME_FOR_TYPE, THEMES } from "./themes";
 import type { Wrap, WrapType } from "./types";
 
 /*
@@ -34,4 +34,15 @@ export function styleOf(wrap: Pick<Wrap, "type" | "style">) {
 
 export function findStyle(type: WrapType, id: string | undefined) {
   return stylesFor(type).find((style) => style.id === id) ?? defaultStyle(type);
+}
+
+/** The theme a wrap's style comes in: picking it again gives the slides back their own colours. */
+export function ownThemeId(wrap: Pick<Wrap, "type" | "style">) {
+  return findStyle(wrap.type, styleOf(wrap)).themeId;
+}
+
+/** The themes the editor offers: an event's own first, then the style's own, then the others. */
+export function themeChoices(wrap: Pick<Wrap, "type" | "style" | "theme">): Theme[] {
+  const own = getTheme(ownThemeId(wrap));
+  return [...(wrap.theme ? [wrap.theme] : []), own, ...THEMES.filter((t) => t.id !== own.id)];
 }
