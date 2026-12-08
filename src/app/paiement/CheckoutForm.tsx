@@ -54,7 +54,7 @@ export function CheckoutForm({ wrapId, back, email, packs, selected, pass = fals
         <span className="mt-1 block text-xs text-muted">{pass ? "Le pass est ajouté au compte de cette adresse. Pas de mot de passe." : "Vos crédits sont ajoutés au compte de cette adresse. Pas de mot de passe."}</span>
       </label>
       <div>
-        <span className="text-sm font-medium">Téléphone (Mobile Money)</span>
+        <span className="text-sm font-medium">Téléphone</span>
         <div className="mt-1 grid grid-cols-[8rem_1fr] gap-2">
           <select name="country" defaultValue={DEFAULT_PHONE_COUNTRY} className="field px-2">
             {PHONE_COUNTRIES.map((c) => (
@@ -65,6 +65,7 @@ export function CheckoutForm({ wrapId, back, email, packs, selected, pass = fals
           </select>
           <input name="phone" type="tel" required inputMode="tel" autoComplete="tel-national" placeholder="97 00 00 00" className="field" />
         </div>
+        <span className="mt-1 block text-xs text-muted">Demandé par Chariow. Vous choisissez comment payer à l&apos;étape suivante.</span>
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-medium text-brand-deep">J&apos;ai un code promo</summary>
