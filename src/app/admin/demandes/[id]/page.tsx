@@ -1,68 +1,108 @@
+import { X } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { SiteHeader } from "@/components/site";
-import { customWrapById, isAdmin } from "@/lib/server/business";
-import { accountUser } from "@/lib/server/payments";
+import { formatDay } from "@/lib/format";
+import { requireAdmin } from "@/lib/server/admin";
+import { customWrapById } from "@/lib/server/business";
 import { draftDefinition } from "@/lib/wrap/quiz";
+import { rejectCustomAction } from "../../actions";
+import { Badge, Loading, PageHeader, Panel } from "../../parts";
+import { btn, input, label } from "../../styles";
+import { Cancel, Modal, ModalForm, Submit } from "../../ui";
 import { Review } from "./Review";
 
 export const metadata: Metadata = { title: "Wrap sur mesure", robots: { index: false } };
 
+const LABELS: Record<string, string> = { requested: "À préparer", published: "Publié", rejected: "Refusé" };
+const TONES = { requested: "brand", published: "good", rejected: "bad" } as const;
+
 async function Request({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await io(); // The session is read per request.
-  if (!isAdmin(await accountUser())) notFound();
+  await requireAdmin();
   const found = await customWrapById(id);
   if (!found) notFound();
   const { wrap, name, email } = found;
   const { request } = wrap;
   return (
     <>
-      <Link href="/admin/demandes" className="text-sm font-semibold text-brand-deep">
-        ← Toutes les demandes
-      </Link>
-      <h1 className="display mt-2 text-4xl">{request.event}</h1>
-      <p className="text-muted">
-        {name || "Sans nom"} · {email} · {wrap.status}
-      </p>
-      <details className="card mt-4 p-4" open={wrap.status === "requested"}>
-        <summary className="cursor-pointer font-semibold">Ce qui a été demandé</summary>
-        <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm">
-          {request.questions.map((q, i) => (
-            <li key={i}>
-              <span className="font-semibold">{q.title}</span>
-              {q.answers.length > 0 && <span className="text-muted"> — {q.answers.join(" · ")}</span>}
-              {q.open && <span className="text-muted"> (+ réponse libre)</span>}
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 flex items-center gap-2 text-sm">
-          Couleurs :
-          {request.colors.map((c) => (
-            <span key={c} className="h-5 w-5 rounded-full ring-1 ring-line" style={{ background: c }} />
-          ))}
-        </p>
-        {request.notes && <p className="mt-2 whitespace-pre-line text-sm">Notes : {request.notes}</p>}
-      </details>
-      <div className="mt-6">
-        <Review id={wrap.id} initial={wrap.definition ?? draftDefinition(wrap.id, request)} />
-      </div>
+      <PageHeader
+        back={{ href: "/admin/demandes", label: "Demandes" }}
+        title={request.event}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {name || "Sans nom"} · {email} · reçue le {formatDay(wrap.createdAt)}
+            <Badge tone={TONES[wrap.status as keyof typeof TONES] ?? "plain"}>{LABELS[wrap.status] ?? wrap.status}</Badge>
+          </span>
+        }
+        actions={
+          wrap.status !== "rejected" && (
+            <Modal
+              trigger={
+                <>
+                  <X className="h-4 w-4" />
+                  Refuser la demande
+                </>
+              }
+              triggerClassName={btn.dangerSoft}
+              title="Refuser la demande"
+              description="L'organisateur reçoit un e-mail avec votre mot."
+            >
+              <ModalForm action={rejectCustomAction}>
+                <input type="hidden" name="id" value={wrap.id} />
+                <label className={label}>
+                  Un mot pour l&apos;organisateur
+                  <textarea name="reply" rows={3} maxLength={400} autoFocus className={`${input} h-auto py-2`} />
+                </label>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Cancel />
+                  <Submit className={btn.danger}>Refuser</Submit>
+                </div>
+              </ModalForm>
+            </Modal>
+          )
+        }
+      />
+
+      <Panel title="Ce qui a été demandé" className="mb-4">
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <ol className="grid list-decimal gap-2 pl-5 text-sm">
+            {request.questions.map((q, i) => (
+              <li key={i}>
+                <span className="font-medium">{q.title}</span>
+                {q.answers.length > 0 && <span className="text-muted"> — {q.answers.join(" · ")}</span>}
+                {q.open && <span className="text-muted"> (+ réponse libre)</span>}
+              </li>
+            ))}
+          </ol>
+          <div className="grid content-start gap-3 text-sm">
+            <div>
+              <p className="text-xs font-medium text-muted">Couleurs</p>
+              <div className="mt-1.5 flex gap-1.5">
+                {request.colors.map((c) => (
+                  <span key={c} title={c} className="h-6 w-6 rounded-md ring-1 ring-admin-line" style={{ background: c }} />
+                ))}
+              </div>
+            </div>
+            {request.notes && (
+              <div>
+                <p className="text-xs font-medium text-muted">Notes</p>
+                <p className="mt-1 whitespace-pre-line">{request.notes}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </Panel>
+
+      <Review id={wrap.id} initial={wrap.definition ?? draftDefinition(wrap.id, request)} />
     </>
   );
 }
 
 export default function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <div className="min-h-screen bg-surface">
-      <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 pb-20 pt-4 sm:px-6">
-        <Suspense fallback={<p className="text-muted">Chargement…</p>}>
-          <Request params={params} />
-        </Suspense>
-      </main>
-    </div>
+    <Suspense fallback={<Loading />}>
+      <Request params={params} />
+    </Suspense>
   );
 }

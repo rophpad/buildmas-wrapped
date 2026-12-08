@@ -36,7 +36,7 @@ There are no passwords. People who make a wrap from an organiser's link never si
 | `CHARIOW_PRODUCT_BUSINESS` | Id of the Chariow product for the Pro subscription (30 days, 300 wraps to offer), priced **5,000 FCFA**. |
 | `RESEND_API_KEY` | Resend API key. Without it, no sign-in codes or other e-mails go out. |
 | `EMAIL_FROM` | Sender on a domain verified in Resend, e.g. `WrapCraft <bonjour@yourdomain>`. |
-| `ADMIN_EMAILS` | The team's e-mails, separated by commas. They can open `/admin/demandes` (custom wrap requests) and `/admin/organisateurs` (give 30 days, stop a pass, take an event off « À l'affiche »). If empty in production, nobody can open them. |
+| `ADMIN_EMAILS` | The team's e-mails, separated by commas. They can open the admin pages at `/admin`: overview, accounts (create, change e-mail, add or remove credits, delete), the credit ledger, payments, shared wraps, Pro organisers (give 30 days, stop a pass, links, « À l'affiche ») and custom wrap requests. If empty in production, nobody can open them. |
 | `CRON_SECRET` | Any long random string. The daily job (`/api/cron/pass-reminders`) uses it. It stops passes whose Chariow sale had its access revoked after a refund, then e-mails organisers whose pass ends within 5 days. |
 
 ## Optional

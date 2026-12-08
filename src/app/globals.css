@@ -16,6 +16,9 @@
   --color-violet: #8b7bff;
   --color-sky: #4da3ff;
   --color-pink: #ff8ac0;
+  /* Admin dashboard: neutral grey page and borders */
+  --color-admin-bg: #f5f5f8;
+  --color-admin-line: #e6e5ee;
 
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-dm-sans), system-ui, sans-serif;
@@ -185,4 +188,67 @@
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+/* Admin modals (native <dialog>) */
+dialog.admin-modal::backdrop {
+  background: rgb(21 19 52 / 0.45);
+  backdrop-filter: blur(2px);
+}
+dialog.admin-modal[open] {
+  animation: admin-modal-in 0.16s ease-out;
+}
+@keyframes admin-modal-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Lost story: the 404 page's three slides, played in a 12 s loop with no JavaScript */
+.lost-slide-2,
+.lost-slide-3 {
+  opacity: 0;
+}
+.lost-slide {
+  animation: lost-slide 12s infinite;
+}
+.lost-slide-1 { animation-delay: 0s; }
+.lost-slide-2 { animation-delay: -8s; }
+.lost-slide-3 { animation-delay: -4s; }
+@keyframes lost-slide {
+  0%, 31% { opacity: 1; }
+  33.4%, 97.6% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.lost-bar {
+  transform: scaleX(0);
+  animation-duration: 12s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.lost-bar-1 { animation-name: lost-bar-1; }
+.lost-bar-2 { animation-name: lost-bar-2; }
+.lost-bar-3 { animation-name: lost-bar-3; }
+@keyframes lost-bar-1 { 0% { transform: scaleX(0); } 33.33%, 100% { transform: scaleX(1); } }
+@keyframes lost-bar-2 { 0%, 33.33% { transform: scaleX(0); } 66.66%, 100% { transform: scaleX(1); } }
+@keyframes lost-bar-3 { 0%, 66.66% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+.lost-pupil {
+  animation: lost-look 3.2s ease-in-out infinite;
+}
+@keyframes lost-look {
+  0%, 20% { transform: translate(0, 0); }
+  30%, 45% { transform: translate(-7px, -3px); }
+  55%, 70% { transform: translate(7px, -2px); }
+  80%, 100% { transform: translate(0, 0); }
+}
+.lost-story:hover .lost-slide,
+.lost-story:hover .lost-bar {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lost-slide,
+  .lost-bar,
+  .lost-pupil {
+    animation-name: none;
+  }
+  .lost-bar-1 { transform: scaleX(1); }
 }

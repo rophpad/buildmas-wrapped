@@ -24,6 +24,7 @@
         "GITHUB_TOKEN=",
         "GOOGLE_CLIENT_ID=",
         "GOOGLE_CLIENT_SECRET=",
+        "ADMIN_EMAILS=",
         "npm",
         "run",
         "dev"

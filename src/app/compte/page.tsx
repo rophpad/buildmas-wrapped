@@ -1,4 +1,4 @@
-import { BadgeCheck, Coins, LogOut, Mail } from "lucide-react";
+import { BadgeCheck, Coins, LayoutDashboard, LogOut, Mail } from "lucide-react";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { PageShell } from "@/components/PageShell";
 import { formatDay } from "@/lib/format";
 import { creditLabel } from "@/lib/pricing";
+import { isAdmin } from "@/lib/server/business";
 import { accountState } from "@/lib/server/credits";
 import { accountUser } from "@/lib/server/payments";
 import { SignIn } from "../connexion/SignIn";
@@ -63,7 +64,13 @@ async function Account() {
           </p>
         )}
       </div>
-      <form action={logout} className="mt-4">
+      <form action={logout} className="mt-4 flex flex-wrap gap-2">
+        {isAdmin(user) && (
+          <Link href="/admin" className="btn btn-primary">
+            <LayoutDashboard className="h-4 w-4" />
+            Administration
+          </Link>
+        )}
         <button className="btn btn-secondary">
           <LogOut className="h-4 w-4" />
           Se déconnecter

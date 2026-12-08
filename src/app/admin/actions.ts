@@ -1,15 +1,18 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { customWrapById, extendPass, isAdmin, publishCustomWrap, rejectCustomWrap, saveDefinition, setLinkListed, stopPass } from "@/lib/server/business";
 import { BUSINESS_PASS } from "@/lib/pricing";
 import { userForEmail } from "@/lib/server/session";
 import { normalizeEmail, UUID } from "@/lib/server/validation";
 import { sendCustomWrapEmail } from "@/lib/server/email";
 import { createMagicLink } from "@/lib/server/magic-link";
-import { accountUser } from "@/lib/server/payments";
+import { accountUser, syncPayment } from "@/lib/server/payments";
 import type { FormState } from "@/lib/server/validation";
 import { definitionProblem, type QuizDefinition } from "@/lib/wrap/quiz";
+import { changeEmail, createUser, deleteUser, deleteWrap, giveCredits, removeCredits, renameBusiness, setLinkActiveAdmin, setWrapShared, userById } from "@/lib/server/admin";
+import { formatPrice } from "@/lib/format";
 
 async function admin() {
   const user = await accountUser();
@@ -91,5 +94,126 @@ export async function listLinkAdminAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!(await admin()) || !UUID.test(id)) return;
   await setLinkListed(null, id, formData.get("listed") === "1");
+  refresh();
+}
+
+/* ------------------------------------------------------------------ */
+/* Accounts                                                             */
+/* ------------------------------------------------------------------ */
+
+/** A whole number between 1 and max from a form, or null. */
+function count(raw: FormDataEntryValue | null, max: number) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= max ? n : null;
+}
+
+/** Makes an account for an e-mail, with credits to start with if asked. Opens it once made. */
+export async function createUserAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const email = normalizeEmail(formData.get("email"));
+  if (!email) return { error: "Cet e-mail ne semble pas valide." };
+  const user = await createUser(email);
+  if (!user) return { error: "Un compte existe déjà avec cet e-mail." };
+  const credits = formData.get("credits") ? count(formData.get("credits"), 10_000) : null;
+  if (credits) await giveCredits(user.id, credits, Math.max(0, Math.round(Number(formData.get("amount")) || 0)));
+  redirect(`/admin/utilisateurs/${user.id}`);
+}
+
+export async function changeEmailAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const user = await userById(String(formData.get("id") ?? ""));
+  if (!user) return { error: "Compte introuvable." };
+  const email = normalizeEmail(formData.get("email"));
+  if (!email) return { error: "Cet e-mail ne semble pas valide." };
+  if (email === user.email) return { success: "Rien n'a changé." };
+  if (!(await changeEmail(user.id, email))) return { error: "Un autre compte a déjà cet e-mail." };
+  refresh();
+  return { success: `E-mail changé : ${email}.` };
+}
+
+/** Adds credits (with the money received, if any) or takes some back. Both go in the ledger as "Équipe". */
+export async function creditsAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const user = await userById(String(formData.get("id") ?? ""));
+  if (!user) return { error: "Compte introuvable." };
+  const credits = count(formData.get("credits"), 10_000);
+  if (!credits) return { error: "Indiquez un nombre de crédits entre 1 et 10 000." };
+  if (formData.get("mode") === "remove") {
+    const left = await removeCredits(user.id, credits);
+    if (left === null) return { error: `Ce compte n'a que ${user.credits} crédit${user.credits > 1 ? "s" : ""}.` };
+    refresh();
+    return { success: `${credits} retiré${credits > 1 ? "s" : ""}. Solde : ${left}.` };
+  }
+  const amount = Math.max(0, Math.round(Number(formData.get("amount")) || 0));
+  const balance = await giveCredits(user.id, credits, amount);
+  refresh();
+  return { success: `${credits} ajouté${credits > 1 ? "s" : ""}${amount ? ` (${formatPrice(amount)} reçus)` : ""}. Solde : ${balance}.` };
+}
+
+/** Deletes an account for good, with its wraps, payments, credits and Pro pass. Never the admin's own. */
+export async function deleteUserAction(formData: FormData) {
+  const me = await admin();
+  const id = String(formData.get("id") ?? "");
+  if (!me || !UUID.test(id) || id === me.id) return;
+  await deleteUser(id);
+  redirect("/admin/utilisateurs");
+}
+
+/** 30 days of Pro pass for this account, from its page. */
+export async function givePassToUserAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !(await userById(id))) return;
+  await extendPass(id, BUSINESS_PASS.days, null, "team");
+  refresh();
+}
+
+export async function renameBusinessAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "Organisateur introuvable." };
+  const name = String(formData.get("name") ?? "")
+    .trim()
+    .slice(0, 80);
+  await renameBusiness(id, name);
+  refresh();
+  return { success: "Nom enregistré." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Payments, wraps, links                                               */
+/* ------------------------------------------------------------------ */
+
+/** Asks Chariow again about a payment: counted at once if the money arrived. */
+export async function syncPaymentAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  try {
+    await syncPayment(id);
+  } catch (error) {
+    console.error("Paiement non vérifié", id, error);
+  }
+  refresh();
+}
+
+/** Turns a wrap's share link off (or back on). */
+export async function wrapShareAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await setWrapShared(id, formData.get("shared") === "1");
+  refresh();
+}
+
+export async function deleteWrapAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await deleteWrap(id);
+  refresh();
+}
+
+/** Turns any organiser's link on or off. */
+export async function linkActiveAdminAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await setLinkActiveAdmin(id, formData.get("active") === "1");
   refresh();
 }
