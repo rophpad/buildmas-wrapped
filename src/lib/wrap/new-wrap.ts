@@ -1,6 +1,5 @@
 import { needsOpening } from "@/lib/pricing";
 import { fingerprint } from "./fingerprint";
-import { clearPendingLink, pendingLink } from "./link-pass";
 import { saveLocalWrap } from "./local-store";
 import type { Wrap } from "./types";
 
@@ -10,14 +9,10 @@ import type { Wrap } from "./types";
  * every slide shows. Without an account or without credits nothing is spent:
  * the wrap opens with its first slides, and can be completed later.
  *
- * A wrap made from a business's link (`linkSlug`, or the link opened in this
- * tab) is that business's: it opens in full, with every export, and nobody has
- * to sign in.
+ * A wrap made from a business's link (`linkSlug`) is that business's: it
+ * opens in full, with every export, and nobody has to sign in.
  */
-export async function saveNewWrap(made: Wrap) {
-  const pending = made.linkSlug ? null : pendingLink();
-  const wrap = pending ? { ...made, linkSlug: pending.slug } : made;
-  if (pending) clearPendingLink();
+export async function saveNewWrap(wrap: Wrap) {
   await saveLocalWrap(wrap);
   if (!wrap.linkSlug && !needsOpening(wrap.slides.length)) return wrap;
   try {

@@ -132,6 +132,8 @@ type ChariowCustomer = {
 export type ChariowSale = {
   id: string;
   status: string;
+  /** Set when the store took the buyer's access back (after a refund, for example). */
+  is_access_revoked?: boolean | null;
   product?: { id?: string } | null;
   customer?: ChariowCustomer | null;
 };

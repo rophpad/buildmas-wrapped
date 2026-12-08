@@ -112,7 +112,7 @@ export const businessAccounts = pgTable("business_accounts", {
   /** Shown to the audience: "Proposé par …". */
   name: text("name").notNull().default(""),
   logoUrl: text("logo_url"),
-  /** End of the pass: links work until then. */
+  /** End of the pass: links work until then. Always worked out from business_passes (syncPlan), never set by hand. */
   planUntil: timestamp("plan_until", { withTimezone: true }),
   /** When the pass's last reminder e-mail was sent, so it goes once per pass. */
   remindedAt: timestamp("reminded_at", { withTimezone: true }),
@@ -131,8 +131,40 @@ export const links = pgTable("links", {
   /** A wrap type of the catalogue ("devfest", "basket"…) or "custom:{id}" for a custom wrap. */
   kind: text("kind").notNull(),
   active: boolean("active").notNull().default(true),
+  /** Shown to everyone in « À l'affiche » while the link is open (active, pass running, wraps left). */
+  listed: boolean("listed").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Every stretch of Pro pass a business got, one row each: from a payment, or
+ * given by the team. The pass runs while one of them covers the moment; it
+ * ends early when stopped (`endedAt`: access revoked on Chariow, or stopped
+ * by the team). Kept for good, so every day of pass can be traced.
+ */
+export const businessPasses = pgTable(
+  "business_passes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => businessAccounts.userId, { onDelete: "cascade" }),
+    /** The payment that bought it; null when given by the team. One stretch per payment. */
+    paymentId: uuid("payment_id")
+      .unique()
+      .references(() => payments.id),
+    /** "payment" | "team" | "before-ledger" (passes bought before this table). */
+    source: text("source").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Set when the stretch stopped before endsAt. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Why it stopped early: "revoked" (Chariow) | "team". */
+    endReason: text("end_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("business_passes_user_idx").on(t.userId)],
+);
 
 /** What a business asked for in a custom wrap, then the quiz made from it once reviewed. */
 export type CustomRequest = {

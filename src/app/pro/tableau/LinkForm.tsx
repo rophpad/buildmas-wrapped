@@ -31,6 +31,13 @@ export function LinkForm({ kinds }: { kinds: { kind: string; title: string; grou
           ))}
         </select>
       </label>
+      <label className="flex items-start gap-2.5 text-sm sm:order-last sm:col-span-3">
+        <input type="checkbox" name="listed" defaultChecked className="mt-0.5 h-4 w-4 accent-[var(--color-brand)]" />
+        <span>
+          <span className="font-semibold">Mettre à l&apos;affiche sur WrapCraft</span>
+          <span className="block text-muted">Tout le monde le trouve dans « À l&apos;affiche » et fait son Wrap, tant que votre pass est actif. Sinon, seuls ceux qui ont le lien ou le QR code.</span>
+        </span>
+      </label>
       <button className="btn btn-primary" disabled={pending}>
         {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
         Créer le lien

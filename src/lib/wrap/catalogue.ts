@@ -11,6 +11,7 @@ export type CatalogueEntry = {
   href: string;
 };
 
+/** The wraps anyone can make. Event wraps (DevFest…) are not here: they open from an organiser's link, see EVENT_WRAPS. */
 export const CATALOGUE: CatalogueEntry[] = [
   {
     type: "couple",
@@ -58,15 +59,6 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/vibe-coder",
   },
   {
-    type: "devfest",
-    title: "Mon DevFest",
-    pitch: "Ton super-pouvoir du jour, ta phrase culte, ce que tu ramènes, ton DevFest en un emoji, et ton badge à partager.",
-    source: "Quiz en 6 questions",
-    slides: "7 slides",
-    tint: "bg-sky text-ink",
-    href: "/creer/devfest",
-  },
-  {
     type: "solo",
     title: "Mon année à moi",
     pitch: "Vos livres, vos films, vos voyages, vos séances de sport : votre année, racontée par vous.",
@@ -112,3 +104,6 @@ export const CATALOGUE: CatalogueEntry[] = [
     href: "/creer/organisation",
   },
 ];
+
+/** Wraps made for events: only an organiser with a Pro pass can open them, through a link, for its public. */
+export const EVENT_WRAPS: { type: WrapType; title: string }[] = [{ type: "devfest", title: "Mon DevFest" }];

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { CustomRequest } from "@/db/schema";
-import { businessFor, createLink, customWrapOf, LINK_KINDS, passActive, requestCustomWrap, saveProfile, setLinkActive } from "@/lib/server/business";
+import { businessFor, createLink, customWrapOf, LINK_KINDS, passActive, requestCustomWrap, saveProfile, setLinkActive, setLinkListed } from "@/lib/server/business";
 import { accountUser } from "@/lib/server/payments";
 import { type FormState, UUID } from "@/lib/server/validation";
 import { isHex } from "@/lib/wrap/quiz";
@@ -42,7 +42,7 @@ export async function createLinkAction(_state: FormState, formData: FormData): P
   if (!title) return { error: "Donnez un nom à ce lien (par exemple : DevFest Lomé 2026)." };
   const custom = kind.startsWith("custom:") ? await customWrapOf(user.id, kind.slice(7)) : null;
   if (custom ? custom.status !== "published" : !LINK_KINDS.some((k) => k.kind === kind)) return { error: "Choisissez un Wrap." };
-  await createLink(user.id, title, kind);
+  await createLink(user.id, title, kind, formData.get("listed") === "on");
   refresh();
   return { success: "Lien créé." };
 }
@@ -52,6 +52,15 @@ export async function toggleLinkAction(formData: FormData) {
   const id = text(formData, "id", 40);
   if (!user || !UUID.test(id)) return;
   await setLinkActive(user.id, id, text(formData, "active", 5) === "1");
+  refresh();
+}
+
+/** Puts a link in « À l'affiche », or takes it out. */
+export async function listLinkAction(formData: FormData) {
+  const user = await accountUser();
+  const id = text(formData, "id", 40);
+  if (!user || !UUID.test(id)) return;
+  await setLinkListed(user.id, id, text(formData, "listed", 5) === "1");
   refresh();
 }
 

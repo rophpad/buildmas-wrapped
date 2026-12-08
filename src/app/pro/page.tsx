@@ -1,4 +1,4 @@
-import { ArrowUpRight, BarChart3, Check, Link2, QrCode, Sparkles } from "lucide-react";
+import { ArrowUpRight, BarChart3, Check, Link2, QrCode, Sparkles, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site";
@@ -19,6 +19,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Link2, title: "Liens privés", text: "Autant de liens que d'événements, à activer ou couper quand vous voulez." },
   { icon: QrCode, title: "QR codes", text: "En PNG pour l'écran, en SVG pour l'impression." },
+  { icon: Ticket, title: "À l'affiche", text: "Votre événement sur WrapCraft, dans « À l'affiche » : tout le monde peut faire son Wrap, tant que votre pass court." },
   { icon: Sparkles, title: "Wraps sur mesure", text: "Envoyez vos questions : on prépare un Wrap à vos couleurs, avec votre logo." },
   { icon: BarChart3, title: "Des chiffres, pas des fiches", text: "Visites, Wraps créés, exports, partages et réponses. Jamais de noms, de photos ni de textes." },
 ];
@@ -70,7 +71,7 @@ export default function ProPage() {
               <span className="text-white/60"> / {BUSINESS_PASS.days} jours</span>
             </p>
             <ul className="mt-6 grid gap-3 text-sm">
-              {[`${BUSINESS_PASS.wraps} Wraps offerts à votre public`, "Toutes les slides et tous les exports, images et vidéo", "Liens et QR codes sans limite", "Wraps sur mesure à vos couleurs", "Sans renouvellement automatique"].map((line) => (
+              {[`${BUSINESS_PASS.wraps} Wraps offerts à votre public`, "Toutes les slides et tous les exports, images et vidéo", "Liens et QR codes sans limite", "Votre événement « À l'affiche »", "Wraps sur mesure à vos couleurs", "Sans renouvellement automatique"].map((line) => (
                 <li key={line} className="flex gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                   {line}

@@ -11,7 +11,7 @@ import { appUrl } from "@/lib/server/config";
 import { accountUser } from "@/lib/server/payments";
 import type { QuizDefinition } from "@/lib/wrap/quiz";
 import { SignIn } from "../../connexion/SignIn";
-import { toggleLinkAction } from "../actions";
+import { listLinkAction, toggleLinkAction } from "../actions";
 import { LinkForm } from "./LinkForm";
 import { LinkQr } from "./LinkQr";
 import { ProfileForm } from "./ProfileForm";
@@ -41,6 +41,34 @@ function Counts({ month, all }: { month?: LinkTotals; all?: LinkTotals }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Whether the link is in « À l'affiche », why it is hidden right now if it is, and the switch. */
+function Listing({ linkId, listed, hiddenBecause }: { linkId: string; listed: boolean; hiddenBecause: string | null }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-3">
+      <p className="text-sm">
+        {listed ? (
+          hiddenBecause ? (
+            <>
+              <span className="font-semibold">À l&apos;affiche, masqué</span> <span className="text-muted">: {hiddenBecause}.</span>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-emerald-700">À l&apos;affiche</span> <span className="text-muted">: tout le monde peut faire ce Wrap.</span>
+            </>
+          )
+        ) : (
+          <span className="text-muted">Lien privé : seuls ceux qui ont le lien ou le QR code.</span>
+        )}
+      </p>
+      <form action={listLinkAction}>
+        <input type="hidden" name="id" value={linkId} />
+        <input type="hidden" name="listed" value={listed ? "0" : "1"} />
+        <button className="btn btn-ghost px-3 py-1.5 text-sm">{listed ? "Retirer de l'affiche" : "Mettre à l'affiche"}</button>
+      </form>
+    </div>
   );
 }
 
@@ -107,7 +135,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
   const published = customs.filter((c) => c.status === "published" && c.definition);
   const kinds = [
     ...published.map((c) => ({ kind: `custom:${c.id}`, title: c.definition!.title, group: "Vos Wraps sur mesure" })),
-    ...LINK_KINDS.map((k) => ({ kind: k.kind, title: k.title, group: "Les Wraps WrapCraft" })),
+    ...LINK_KINDS.map((k) => ({ kind: k.kind, title: k.title, group: "Les Wraps d'événement WrapCraft" })),
   ];
   const targets = await Promise.all(list.map((link) => linkTarget(link)));
   const kindTitle = (kind: string) => kinds.find((k) => k.kind === kind)?.title ?? customs.find((c) => `custom:${c.id}` === kind)?.request.event ?? kind;
@@ -127,7 +155,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
               Pass actif jusqu&apos;au {formatDay(business.planUntil)}
             </p>
             <p className="mt-3 text-sm text-muted">
-              {used} / {BUSINESS_PASS.wraps} Wraps offerts à votre public ces 30 derniers jours
+              {used} / {BUSINESS_PASS.wraps} Wraps offerts à votre public ce mois-ci (chaque mois de pass en donne {BUSINESS_PASS.wraps})
             </p>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line">
               <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (used / BUSINESS_PASS.wraps) * 100)}%` }} />
@@ -189,9 +217,10 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
                       <button className="btn btn-ghost px-3 py-1.5 text-sm">{link.active ? "Désactiver" : "Réactiver"}</button>
                     </form>
                   </div>
+                  <Listing linkId={link.id} listed={link.listed} hiddenBecause={!link.active ? "le lien est désactivé" : !active ? "votre pass n'est pas actif" : used >= BUSINESS_PASS.wraps ? "les Wraps du mois sont tous utilisés" : !target ? "ce Wrap n'est plus disponible" : null} />
                   {link.active ? <LinkQr url={appUrl(`/l/${link.slug}`)} file={`wrapcraft-${link.slug}`} /> : <p className="text-sm text-muted">Ce lien est désactivé : il n&apos;ouvre plus de Wrap.</p>}
                   <Counts month={totals?.month.get(link.id)} all={totals?.all.get(link.id)} />
-                  {target?.kind === "quiz" && <Answers linkId={link.id} definition={target.definition} />}
+                  {target && <Answers linkId={link.id} definition={target.definition} />}
                 </li>
               );
             })}

@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { payments, users, wraps } from "@/db/schema";
 import { BUSINESS_PASS, LEGACY_SUBSCRIPTION, type Product } from "@/lib/pricing";
-import { extendPass } from "./business";
+import { extendPass, paidStretchesToCheck, revokePassPayment } from "./business";
 import { getSale, initCheckout, isPaidStatus } from "./chariow";
 import { appUrl, requireEnv } from "./config";
 import { addCredits } from "./credits";
@@ -60,7 +60,7 @@ async function complete(paymentId: string) {
   }
   if (payment.product === BUSINESS_PASS.key) {
     // The Pro pass: 30 more days, from today or from the end of the pass still running.
-    const until = await extendPass(payment.userId, BUSINESS_PASS.days);
+    const until = await extendPass(payment.userId, BUSINESS_PASS.days, payment.id);
     try {
       const [user] = await db().select().from(users).where(eq(users.id, payment.userId)).limit(1);
       if (user) await sendPassEmail(user.email, await createMagicLink(user.id, "/pro/tableau"), until);
@@ -203,4 +203,25 @@ export async function grantCredits(email: string, credits: number) {
   const user = await userForEmail(email);
   const [payment] = await db().insert(payments).values({ userId: user.id, product: "manual", amount: 0, credits, status: "manual" }).returning({ id: payments.id });
   return addCredits(user.id, credits, "manual", payment.id);
+}
+
+/**
+ * Re-reads, on Chariow, every sale that paid for a stretch of Pro pass still
+ * running or to come. A sale whose access the store took back (after a
+ * refund, for example) stops its stretch: the business's links and its place
+ * in « À l'affiche » close. Chariow sends no Pulse for that, so the daily cron
+ * asks. Returns how many stretches stopped.
+ */
+export async function checkPassSales() {
+  let stopped = 0;
+  for (const { paymentId, saleId } of await paidStretchesToCheck()) {
+    if (!paymentId || !saleId || saleId.startsWith(DEV_SALE_PREFIX)) continue;
+    try {
+      const sale = await getSale(saleId);
+      if (sale.is_access_revoked === true && (await revokePassPayment(paymentId))) stopped++;
+    } catch (error) {
+      console.error("Vente du pass non vérifiée", saleId, error);
+    }
+  }
+  return stopped;
 }

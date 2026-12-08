@@ -5,21 +5,20 @@ import { Logo, Wordmark } from "./brand";
 import { HeaderMenu } from "./HeaderMenu";
 import { HeaderShell } from "./HeaderShell";
 
+/* Creating has its own button on the right; Pro and Confidentialité are in the footer. */
 const NAV = [
-  { href: "/creer", label: "Créer" },
+  { href: "/evenements", label: "À l'affiche" },
   { href: "/#modeles", label: "Modèles" },
   { href: "/#prix", label: "Prix" },
-  { href: "/pro", label: "Pro" },
-  { href: "/confidentialite", label: "Confidentialité" },
 ];
 
 /** The same links on a phone, in the menu, with the way to the wraps kept on this device. */
-const MENU = [NAV[0], { href: "/mes-wraps", label: "Mes Wraps" }, ...NAV.slice(1)];
+const MENU = [{ href: "/mes-wraps", label: "Mes Wraps" }, ...NAV];
 
 /** The one header of the site, on every page but the editor. Transparent at the top of the page. `tone="brand"` sits on the coral hero; default is on a light page. */
 export function SiteHeader({ tone = "light" }: { tone?: "light" | "brand" }) {
   const brand = tone === "brand";
-  const link = `rounded-lg px-3 py-2 text-sm font-semibold text-ink transition-colors ${brand ? "hover:bg-black/10" : "hover:bg-surface"}`;
+  const link = `whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-ink transition-colors ${brand ? "hover:bg-black/10" : "hover:bg-surface"}`;
   return (
     <HeaderShell>
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-6 sm:px-6">
@@ -63,7 +62,7 @@ export function SiteFooter() {
             Votre année en stories, faites avec vos vrais chiffres. Sans IA : tout est calculé sur votre téléphone.
           </p>
         </div>
-        <FooterColumn title="Créer" links={[["/creer/whatsapp?type=couple", "Wrap couple"], ["/creer/whatsapp?type=group", "Wrap groupe"], ["/creer/basket", "Wrap basketteur"], ["/creer/vibe-coder", "Wrap vibe coder"], ["/creer/devfest", "Wrap DevFest"], ["/creer/mon-annee", "Mon année à moi"], ["/creer/github", "Wrap GitHub"], ["/creer", "Tous les types"]]} />
+        <FooterColumn title="Créer" links={[["/creer/whatsapp?type=couple", "Wrap couple"], ["/creer/whatsapp?type=group", "Wrap groupe"], ["/creer/basket", "Wrap basketteur"], ["/creer/vibe-coder", "Wrap vibe coder"], ["/creer/mon-annee", "Mon année à moi"], ["/creer/github", "Wrap GitHub"], ["/creer", "Tous les types"]]} />
         <FooterColumn title="Aide" links={[["/guide-whatsapp", "Exporter une discussion"], ["/confidentialite", "Confidentialité"], ["/#prix", "Prix"]]} />
         <FooterColumn title="Compte" links={[["/mes-wraps", "Mes Wraps"], ["/compte", "Mon compte"], ["/pro", "WrapCraft Pro"], ["/pro/tableau", "Espace Pro"]]} />
       </div>

@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { QuizFlow } from "@/components/create/QuizFlow";
 import { PageShell } from "@/components/PageShell";
 import { bump, linkBySlug, linkState, linkTarget } from "@/lib/server/business";
-import { Start } from "./Start";
 
 export const metadata: Metadata = { title: "Votre Wrap", robots: { index: false } };
 
@@ -38,24 +37,7 @@ async function Landing({ params }: { params: Promise<{ slug: string }> }) {
 
   await bump(found.link.id, "visits");
 
-  if (target.kind === "quiz") return <QuizFlow definition={target.definition} link={{ slug, business }} backHref="/" />;
-
-  return (
-    <PageShell>
-      <div className="card p-6 sm:p-8">
-        <div className="flex items-center gap-3">
-          {found.business.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={found.business.logoUrl} alt="" className="h-12 w-12 rounded-xl object-contain ring-1 ring-line" />
-          )}
-          <p className="text-sm font-semibold text-brand-deep">Proposé par {business}</p>
-        </div>
-        <h1 className="display mt-4 text-4xl sm:text-5xl">{found.link.title}</h1>
-        <p className="mt-2 text-muted">Votre Wrap « {target.title} », en entier, à télécharger en images ou en vidéo. Offert, sans compte.</p>
-        <Start slug={slug} business={business} href={target.href} />
-      </div>
-    </PageShell>
-  );
+  return <QuizFlow definition={target.definition} link={{ slug, business }} backHref="/" />;
 }
 
 export default function LinkPage({ params }: { params: Promise<{ slug: string }> }) {

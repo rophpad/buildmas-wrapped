@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { DevfestFlow } from "./DevfestFlow";
+import { permanentRedirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Mon DevFest" };
-
+/* "Mon DevFest" is an event wrap now: it opens from an organiser's link, listed in « À l'affiche ». */
 export default function DevfestWrapPage() {
-  return <DevfestFlow />;
+  permanentRedirect("/evenements");
 }

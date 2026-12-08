@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { businessAccounts, creditEvents, customWraps, type CustomRequest, linkAnswers, linkCounts, links, users } from "@/db/schema";
+import { businessAccounts, businessPasses, creditEvents, customWraps, type CustomRequest, linkAnswers, linkCounts, links, payments, users } from "@/db/schema";
 import { BUSINESS_PASS } from "@/lib/pricing";
-import { CATALOGUE } from "@/lib/wrap/catalogue";
+import { EVENT_WRAPS } from "@/lib/wrap/catalogue";
 import { DEVFEST_DEFINITION } from "@/lib/wrap/devfest";
 import type { QuizDefinition } from "@/lib/wrap/quiz";
 import { db } from "./db";
@@ -18,9 +18,6 @@ import { devFallback } from "./dev";
 export type Business = typeof businessAccounts.$inferSelect;
 export type LinkRow = typeof links.$inferSelect;
 export type CustomWrapRow = typeof customWraps.$inferSelect;
-
-/** Wraps a link's pass pays for are counted over this window (the pass's length). */
-const WINDOW_MS = BUSINESS_PASS.days * 24 * 60 * 60 * 1000;
 
 export const SLUG = /^[\w-]{8,24}$/;
 
@@ -39,17 +36,90 @@ export async function ensureBusiness(userId: string) {
   return (await businessFor(userId))!;
 }
 
-/** Adds `days` to the pass, from today or from the end of the one still running. Returns its new end. */
-export async function extendPass(userId: string, days: number) {
+/*
+ * The pass is a ledger (business_passes): one stretch per payment or gift,
+ * stopped early when Chariow revokes the buyer's access or the team stops it.
+ * plan_until is only ever worked out from it, by syncPlan, in one statement.
+ */
+
+/** When a stretch really ends: its end, or earlier if it was stopped. */
+const effectiveEnd = sql`least(${businessPasses.endsAt}, coalesce(${businessPasses.endedAt}, ${businessPasses.endsAt}))`;
+
+/** Sets plan_until from the ledger: the latest real end of the business's stretches. Returns it. */
+export async function syncPlan(userId: string, { resetReminder = false } = {}) {
   const [row] = await db()
-    .insert(businessAccounts)
-    .values({ userId, planUntil: sql`now() + make_interval(days => ${days}::int)` })
-    .onConflictDoUpdate({
-      target: businessAccounts.userId,
-      set: { planUntil: sql`greatest(coalesce(${businessAccounts.planUntil}, now()), now()) + make_interval(days => ${days}::int)`, remindedAt: null },
+    .update(businessAccounts)
+    .set({
+      planUntil: sql`(select max(least(ends_at, coalesce(ended_at, ends_at))) from business_passes where user_id = ${userId}::uuid)`,
+      ...(resetReminder ? { remindedAt: null } : {}),
     })
+    .where(eq(businessAccounts.userId, userId))
     .returning({ planUntil: businessAccounts.planUntil });
-  return row.planUntil!;
+  return row?.planUntil ?? null;
+}
+
+/**
+ * Adds `days` of pass, from now or from the end of the stretches still to
+ * come. Once per payment: a payment counted twice adds nothing. Returns the
+ * pass's new end.
+ */
+export async function extendPass(userId: string, days: number, paymentId: string | null = null, source: "payment" | "team" = "payment") {
+  await ensureBusiness(userId);
+  await db().execute(sql`
+    insert into business_passes (user_id, payment_id, source, starts_at, ends_at)
+    select ${userId}::uuid, ${paymentId}::uuid, ${source}::text, start.at, start.at + make_interval(days => ${days}::int)
+    from (select greatest(now(), coalesce(max(least(ends_at, coalesce(ended_at, ends_at))), now())) as at from business_passes where user_id = ${userId}::uuid) as start
+    on conflict (payment_id) do nothing`);
+  // There is at least the stretch just added (or the one this payment added before).
+  return (await syncPlan(userId, { resetReminder: true }))!;
+}
+
+/** Stops every stretch of the pass now (the team's "Arrêter le pass"). Links and « À l'affiche » close at once. */
+export async function stopPass(userId: string) {
+  await db()
+    .update(businessPasses)
+    .set({ endedAt: new Date(), endReason: "team" })
+    .where(and(eq(businessPasses.userId, userId), sql`${effectiveEnd} > now()`));
+  return syncPlan(userId);
+}
+
+/**
+ * The stretch bought by this payment stops now (Chariow took the access back,
+ * after a refund). Stretches bought after it move back by the days it loses,
+ * so other payments keep every day they paid for.
+ */
+export async function revokePassPayment(paymentId: string) {
+  const [stretch] = await db()
+    .select({ id: businessPasses.id, userId: businessPasses.userId, startsAt: businessPasses.startsAt, end: sql<Date>`${effectiveEnd}`.mapWith(businessPasses.endsAt) })
+    .from(businessPasses)
+    .where(and(eq(businessPasses.paymentId, paymentId), sql`${effectiveEnd} > now()`))
+    .limit(1);
+  if (!stretch) return false;
+  const cut = new Date(Math.max(Date.now(), stretch.startsAt.getTime()));
+  const lost = stretch.end.getTime() - cut.getTime();
+  await db().update(businessPasses).set({ endedAt: cut, endReason: "revoked" }).where(eq(businessPasses.id, stretch.id));
+  if (lost > 0) {
+    await db()
+      .update(businessPasses)
+      .set({ startsAt: sql`${businessPasses.startsAt} - make_interval(secs => ${lost / 1000}::double precision)`, endsAt: sql`${businessPasses.endsAt} - make_interval(secs => ${lost / 1000}::double precision)` })
+      .where(and(eq(businessPasses.userId, stretch.userId), sql`${businessPasses.startsAt} >= ${stretch.end.toISOString()}::timestamptz`, sql`${effectiveEnd} > now()`));
+  }
+  await syncPlan(stretch.userId);
+  return true;
+}
+
+/** A business's stretches of pass, the latest first. */
+export async function passHistory(userId: string) {
+  return db().select().from(businessPasses).where(eq(businessPasses.userId, userId)).orderBy(desc(businessPasses.startsAt));
+}
+
+/** The stretches still running or to come that a Chariow sale paid for: what checkPassSales re-reads. */
+export async function paidStretchesToCheck() {
+  return db()
+    .select({ paymentId: businessPasses.paymentId, saleId: payments.chariowSaleId })
+    .from(businessPasses)
+    .innerJoin(payments, eq(payments.id, businessPasses.paymentId))
+    .where(sql`${effectiveEnd} > now()`);
 }
 
 export async function saveProfile(userId: string, name: string, logoUrl: string | null) {
@@ -57,12 +127,22 @@ export async function saveProfile(userId: string, name: string, logoUrl: string 
   await db().update(businessAccounts).set({ name, logoUrl }).where(eq(businessAccounts.userId, userId));
 }
 
-/** Wraps paid by this business's pass over the last 30 days. */
+/**
+ * Wraps offered by this business in the current month of its pass: each paid
+ * month (each stretch of the ledger) comes with BUSINESS_PASS.wraps, counted
+ * from its first day. No month running: none.
+ */
 export async function wrapsUsed(ownerId: string) {
   const [row] = await db()
     .select({ n: sql<number>`count(*)::int` })
     .from(creditEvents)
-    .where(and(eq(creditEvents.userId, ownerId), eq(creditEvents.reason, "link"), gt(creditEvents.createdAt, new Date(Date.now() - WINDOW_MS))));
+    .where(
+      and(
+        eq(creditEvents.userId, ownerId),
+        eq(creditEvents.reason, "link"),
+        sql`${creditEvents.createdAt} >= (select max(starts_at) from business_passes where user_id = ${ownerId}::uuid and starts_at <= now() and least(ends_at, coalesce(ended_at, ends_at)) > now())`,
+      ),
+    );
   return row?.n ?? 0;
 }
 
@@ -70,19 +150,28 @@ export async function wrapsUsed(ownerId: string) {
 /* Links                                                                */
 /* ------------------------------------------------------------------ */
 
-/** The wraps of the catalogue a link can open, and where each is made. */
-export const LINK_KINDS = [...CATALOGUE]
-  // Event quizzes first: they are what an organiser comes for.
-  .sort((a, b) => Number(b.type === "devfest") - Number(a.type === "devfest"))
-  .map((entry) => ({ kind: entry.type as string, title: entry.title, href: entry.href }));
+/**
+ * The event wraps a link can open, besides the business's own custom wraps.
+ * Individual wraps (couple, GitHub…) are not event wraps: they are bought
+ * with credits, never offered through a link.
+ */
+export const LINK_KINDS: { kind: string; title: string }[] = EVENT_WRAPS.map((entry) => ({ kind: entry.type as string, title: entry.title }));
 
 export function newSlug() {
   return randomBytes(8).toString("base64url");
 }
 
-export async function createLink(ownerId: string, title: string, kind: string) {
-  const [row] = await db().insert(links).values({ ownerId, title, kind, slug: newSlug() }).returning();
+export async function createLink(ownerId: string, title: string, kind: string, listed = false) {
+  const [row] = await db().insert(links).values({ ownerId, title, kind, listed, slug: newSlug() }).returning();
   return row;
+}
+
+/** Puts a link in « À l'affiche », or takes it out. Only its business (ownerId) or the team (ownerId null). */
+export async function setLinkListed(ownerId: string | null, linkId: string, listed: boolean) {
+  await db()
+    .update(links)
+    .set({ listed })
+    .where(ownerId ? and(eq(links.id, linkId), eq(links.ownerId, ownerId)) : eq(links.id, linkId));
 }
 
 export async function ownerLinks(ownerId: string) {
@@ -112,15 +201,46 @@ export async function linkState(link: LinkRow, business: Business): Promise<Link
   return "open";
 }
 
-/** What a link opens: a wrap of the catalogue, or a custom quiz (published, and the link owner's). */
-export async function linkTarget(link: LinkRow): Promise<{ kind: "catalogue"; href: string; title: string } | { kind: "quiz"; definition: QuizDefinition } | null> {
+/** What a link opens: an event wrap, or a custom one (published, and the link owner's). Anything else: nothing. */
+export async function linkTarget(link: LinkRow): Promise<{ kind: "quiz"; definition: QuizDefinition } | null> {
   if (link.kind === "devfest") return { kind: "quiz", definition: DEVFEST_DEFINITION };
   if (link.kind.startsWith("custom:")) {
     const custom = await customWrapOf(link.ownerId, link.kind.slice(7));
     return custom?.status === "published" && custom.definition ? { kind: "quiz", definition: custom.definition } : null;
   }
-  const entry = LINK_KINDS.find((k) => k.kind === link.kind);
-  return entry ? { kind: "catalogue", href: entry.href, title: entry.title } : null;
+  return null;
+}
+
+export type LiveEvent = { slug: string; title: string; wrap: string; business: string; logoUrl: string | null };
+
+/**
+ * « À l'affiche »: the listed links anyone can make a wrap from right now.
+ * Worked out on every request from the same rules as the link itself: link
+ * on, pass running at this moment, wraps left this month, wrap still there.
+ * A pass that ends or is stopped takes its links off at once.
+ */
+export async function liveEvents(): Promise<LiveEvent[]> {
+  const rows = await db()
+    .select({ link: links, business: businessAccounts })
+    .from(links)
+    .innerJoin(businessAccounts, eq(businessAccounts.userId, links.ownerId))
+    .where(and(eq(links.listed, true), eq(links.active, true), gt(businessAccounts.planUntil, sql`now()`)))
+    .orderBy(desc(links.createdAt))
+    .limit(60);
+  if (!rows.length) return [];
+  const owners = [...new Set(rows.map((r) => r.business.userId))];
+  const used = await Promise.all(owners.map(async (owner) => [owner, await wrapsUsed(owner)] as const));
+  const full = new Set(used.filter(([, n]) => n >= BUSINESS_PASS.wraps).map(([owner]) => owner));
+  const events = await Promise.all(
+    rows
+      .filter((r) => passActive(r.business) && !full.has(r.business.userId) && r.business.name.trim())
+      .map(async ({ link, business }) => {
+        const target = await linkTarget(link);
+        if (!target) return null;
+        return { slug: link.slug, title: link.title, wrap: target.definition.title, business: business.name.trim(), logoUrl: business.logoUrl };
+      }),
+  );
+  return events.filter((e): e is LiveEvent => !!e);
 }
 
 export type Sponsor = { kind: "ok"; counted: boolean } | { kind: "closed"; state: LinkState | "missing" } | { kind: "taken" };
@@ -142,6 +262,8 @@ export async function sponsorWrap(slug: string, wrapId: string, fingerprint: str
   if (known) return known.reason === "link" && known.fingerprint === fingerprint ? { kind: "ok", counted: false } : { kind: "taken" };
   const state = await linkState(found.link, found.business);
   if (state !== "open") return { kind: "closed", state };
+  // Only an event wrap (or the business's published custom wrap) is offered: never an individual one.
+  if (!(await linkTarget(found.link))) return { kind: "closed", state: "missing" };
   const [event] = await db()
     .insert(creditEvents)
     .values({ userId: found.business.userId, delta: 0, reason: "link", wrapId, fingerprint, linkId: found.link.id })
@@ -295,6 +417,15 @@ export async function publishCustomWrap(id: string, definition: QuizDefinition) 
 
 export async function rejectCustomWrap(id: string, reply: string) {
   await db().update(customWraps).set({ status: "rejected", reply }).where(eq(customWraps.id, id));
+}
+
+/** Every business, with its e-mail: the team's list of organisers. */
+export async function allBusinesses() {
+  return db()
+    .select({ business: businessAccounts, email: users.email })
+    .from(businessAccounts)
+    .innerJoin(users, eq(users.id, businessAccounts.userId))
+    .orderBy(sql`${businessAccounts.planUntil} desc nulls last`, desc(businessAccounts.createdAt));
 }
 
 /** Passes ending within `days` days whose reminder has not gone yet. */

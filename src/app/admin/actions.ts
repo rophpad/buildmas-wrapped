@@ -1,7 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { customWrapById, isAdmin, publishCustomWrap, rejectCustomWrap, saveDefinition } from "@/lib/server/business";
+import { customWrapById, extendPass, isAdmin, publishCustomWrap, rejectCustomWrap, saveDefinition, setLinkListed, stopPass } from "@/lib/server/business";
+import { BUSINESS_PASS } from "@/lib/pricing";
+import { userForEmail } from "@/lib/server/session";
+import { normalizeEmail, UUID } from "@/lib/server/validation";
 import { sendCustomWrapEmail } from "@/lib/server/email";
 import { createMagicLink } from "@/lib/server/magic-link";
 import { accountUser } from "@/lib/server/payments";
@@ -62,4 +65,31 @@ export async function rejectCustomAction(_state: FormState, formData: FormData):
   }
   refresh();
   return { success: "Refusé." };
+}
+
+/** Gives an organiser 30 days of pass (paid outside Chariow, or offered). Kept in the ledger as given by the team. */
+export async function givePassAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const email = normalizeEmail(formData.get("email"));
+  if (!email) return { error: "Indiquez l'e-mail de l'organisateur." };
+  const user = await userForEmail(email);
+  const until = await extendPass(user.id, BUSINESS_PASS.days, null, "team");
+  refresh();
+  return { success: `${email} : pass actif jusqu'au ${until.toLocaleDateString("fr-FR")}.` };
+}
+
+/** Stops an organiser's pass now: its links and its events in « À l'affiche » close at once. */
+export async function stopPassAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await stopPass(id);
+  refresh();
+}
+
+/** Takes a link out of « À l'affiche » (or puts it back), whoever its organiser. */
+export async function listLinkAdminAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await setLinkListed(null, id, formData.get("listed") === "1");
+  refresh();
 }
