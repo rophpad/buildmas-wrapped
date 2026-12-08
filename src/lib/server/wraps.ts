@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { cache } from "react";
 import { wraps } from "@/db/schema";
 import { FINGERPRINT, fingerprint } from "@/lib/wrap/fingerprint";
 import type { Gift, Wrap } from "@/lib/wrap/types";
@@ -106,6 +107,20 @@ export async function enableShare(row: WrapRow) {
     .returning();
   return updated;
 }
+
+/**
+ * The wrap behind a live share link (/s/…), or null when the link is unknown or
+ * cut. Shared by the page, its metadata and its preview image in one request.
+ */
+export const sharedWrap = cache(async (shareId: string): Promise<Wrap | null> => {
+  if (!/^[\w-]{10,40}$/.test(shareId)) return null;
+  const [row] = await db()
+    .select({ document: wraps.document })
+    .from(wraps)
+    .where(and(eq(wraps.shareId, shareId), eq(wraps.shareEnabled, true)))
+    .limit(1);
+  return row?.document ?? null;
+});
 
 /** The wrap's gift page, cleaned up, and whether its reveal date is still ahead. */
 export function giftFor(saved: Gift | null | undefined): { gift: Gift | null; locked: boolean } {

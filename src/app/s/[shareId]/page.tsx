@@ -1,27 +1,54 @@
-import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { cacheLife, io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
-import { wraps } from "@/db/schema";
-import { db } from "@/lib/server/db";
-import { giftFor } from "@/lib/server/wraps";
+import { giftFor, sharedWrap } from "@/lib/server/wraps";
 import { GiftLocked } from "./GiftGate";
 import { SharePlayer } from "./SharePlayer";
 
-export const metadata: Metadata = { title: "Un Wrap pour vous", robots: { index: false } };
+const SITE = { type: "website", siteName: "WrapCraft", locale: "fr_FR" } as const;
+
+/**
+ * What a link preview needs, kept a few minutes: the title, the number of
+ * stories, and whether it is a gift (which stays a surprise: no title, no names).
+ */
+async function previewOf(shareId: string) {
+  "use cache";
+  cacheLife("minutes");
+  const wrap = await sharedWrap(shareId);
+  if (!wrap) return null;
+  return {
+    title: wrap.title.trim(),
+    stories: wrap.slides.filter((slide) => !slide.hidden).length,
+    gift: Boolean(giftFor(wrap.gift).gift),
+  };
+}
+
+/**
+ * What a link preview shows (WhatsApp, X, LinkedIn…): the wrap's own title, and
+ * its cover drawn by opengraph-image.tsx. Pages stay out of search results.
+ */
+export async function generateMetadata({ params }: PageProps<"/s/[shareId]">): Promise<Metadata> {
+  const { shareId } = await params;
+  const preview = await previewOf(shareId);
+  const robots = { index: false, follow: false };
+  if (!preview) return { title: "Un Wrap pour vous", robots };
+  const title = preview.gift ? "Un cadeau vous attend" : preview.title || "Un Wrap pour vous";
+  const description = preview.gift ? "Un Wrap en stories, fait pour vous. Ouvrez-le." : `${preview.stories} stories à regarder. Fait avec WrapCraft.`;
+  return {
+    title,
+    description,
+    robots,
+    openGraph: { ...SITE, title, description, url: `/s/${shareId}` },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 async function Shared({ params }: { params: Promise<{ shareId: string }> }) {
   const { shareId } = await params;
   await io(); // DB and session reads below must run per request.
-  const [row] = /^[\w-]{10,40}$/.test(shareId)
-    ? await db()
-        .select({ document: wraps.document })
-        .from(wraps)
-        .where(and(eq(wraps.shareId, shareId), eq(wraps.shareEnabled, true)))
-        .limit(1)
-    : [];
-  if (!row) {
+  const shared = await sharedWrap(shareId);
+  if (!shared) {
     return (
       <div className="grid min-h-[100dvh] place-items-center bg-surface p-6 text-center">
         <div className="card max-w-sm p-8">
@@ -35,7 +62,7 @@ async function Shared({ params }: { params: Promise<{ shareId: string }> }) {
     );
   }
   // Only the slides go to the browser: never the stats behind them.
-  const { stats: _stats, gift: saved, ...document } = row.document;
+  const { stats: _stats, gift: saved, ...document } = shared;
   void _stats;
   // Gift page: nothing but the countdown leaves the server before the reveal date.
   const { gift, locked } = giftFor(saved);
@@ -43,7 +70,7 @@ async function Shared({ params }: { params: Promise<{ shareId: string }> }) {
   return <SharePlayer wrap={{ ...document, stats: null }} gift={gift} />;
 }
 
-export default function SharePage({ params }: { params: Promise<{ shareId: string }> }) {
+export default function SharePage({ params }: PageProps<"/s/[shareId]">) {
   return (
     <Suspense fallback={<div className="min-h-[100dvh] bg-[#0b0d10]" />}>
       <Shared params={params} />
