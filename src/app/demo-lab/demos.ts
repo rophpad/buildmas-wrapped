@@ -8,7 +8,7 @@ import { generateVibeWrap } from "@/lib/wrap/vibe";
 import { type ChatPlan, makeChat } from "./chats";
 import { COUPLE_CHAT, GROUP_CHAT, GROUP_NAME } from "./chat-plans";
 import { githubAi, githubDuel, githubRepo, githubSolo } from "./github-demos";
-import { BASKET, BUSINESS, COUPLE, CUSTOM, ORGANISATION, SOLO, VIBE } from "./forms";
+import { AI_TIMELINE, BASKET, BUSINESS, COUPLE, CUSTOM, ORGANISATION, SOLO, VIBE } from "./forms";
 
 export type Demo = { id: string; build: (log: (line: string) => void) => Promise<Wrap> };
 
@@ -42,4 +42,6 @@ export const DEMOS: Demo[] = [
   { id: "entreprise", build: async () => generateManualWrap({ id: id("business"), kind: "business", values: BUSINESS }) },
   { id: "notre-annee", build: async () => generateManualWrap({ id: id("couple-manual"), kind: "couple_manual", values: COUPLE }) },
   { id: "organisation", build: async () => generateManualWrap({ id: id("organisation"), kind: "organisation", values: ORGANISATION }) },
+  // Marketing, not a type of its own: a "Sur mesure" wrap in the Cyborg style.
+  { id: "ia-2019-2027", build: async () => generateManualWrap({ id: id("ia-2019-2027"), kind: "custom", values: AI_TIMELINE, themeId: "cyborg" }) },
 ];

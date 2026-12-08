@@ -69,6 +69,7 @@ const MUSIC: Record<string, string> = {
   entreprise: "soleil",
   "notre-annee": "douceur",
   organisation: "soleil",
+  "ia-2019-2027": "elan",
 };
 
 /** An MP4 of the whole wrap, with music, written to marketing/demos/<id>/video.mp4. */

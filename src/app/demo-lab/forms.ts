@@ -147,3 +147,25 @@ export const ORGANISATION: FormValues = {
     { name: "Dossou", role: "Premier contributeur open source", note: "Sa première pull request a été acceptée en mars.", photo: "" },
   ],
 };
+
+/**
+ * Marketing: one major AI milestone a year, 2019 → 2026, then a bet on 2027.
+ * Checked against the news of the time (2026: a trend, not a model name).
+ */
+export const AI_TIMELINE: FormValues = {
+  title: "8 ans d'IA en stories",
+  subtitle: "De GPT-2 aux agents, 2019 → 2026",
+  photo: "",
+  cards: [
+    { question: "2019", answer: "GPT-2", detail: "OpenAI juge son IA qui écrit des textes trop convaincante pour la publier d'un coup." },
+    { question: "2020", answer: "GPT-3", detail: "175 milliards de paramètres. L'IA écrit, traduit et code à partir de quelques exemples." },
+    { question: "2021", answer: "DALL·E", detail: "Une phrase suffit : l'IA dessine l'image. « Un fauteuil en forme d'avocat » devient culte." },
+    { question: "2022", answer: "ChatGPT", detail: "Lancé le 30 novembre. Un million d'utilisateurs en cinq jours." },
+    { question: "2023", answer: "GPT-4", detail: "L'IA comprend les images et réussit l'examen du barreau américain. Claude, Gemini et Llama entrent dans la course." },
+    { question: "2024", answer: "2 prix Nobel", detail: "Physique pour les réseaux de neurones, chimie pour AlphaFold, qui prédit la forme des protéines." },
+    { question: "2025", answer: "DeepSeek R1", detail: "Une IA chinoise en accès libre rivalise avec les meilleures pour bien moins cher. Nvidia perd 600 milliards de dollars en un jour." },
+    { question: "2026", answer: "Agents IA", detail: "L'IA ne fait plus que répondre : elle agit. Des agents codent, cherchent et bouclent des tâches entières, seuls, pendant des heures." },
+    { question: "2027, la suite", answer: "Des collègues IA ?", detail: "Notre pari : des équipes d'agents, des robots qui sortent des labos, et des découvertes signées par une IA." },
+  ],
+  closing: "Ton année aussi mérite son Wrap. Crée le tien sur WrapCraft.",
+};
