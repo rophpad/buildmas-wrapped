@@ -19,7 +19,7 @@ export type BuilderDraft = {
   questions: QuizStep[];
   /**
    * "devfest": the business's own version of « Mon DevFest » (only for its
-   * owners, see DEVFEST_OWNERS). It keeps the DevFest wrap's badge, roles and
+   * owners, see reserved_wraps). It keeps the DevFest wrap's badge, roles and
    * city question; the business changes its questions, colours, year and logo.
    */
   base?: "devfest";

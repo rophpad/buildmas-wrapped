@@ -33,7 +33,7 @@ async function Compose({ searchParams }: { searchParams: Promise<Record<string, 
   const bank = (await bankList()).map((q) => ({ step: q.step, inDefault: q.inDefault }));
   // « Mon DevFest »: its owners edit their own version of it (made the first time they save).
   const devfest = base === "devfest";
-  if (devfest && !linkKindsFor(user.email).some((k) => k.kind === "devfest")) {
+  if (devfest && !linkKindsFor(business).some((k) => k.kind === "devfest")) {
     return <p className="card mx-auto max-w-xl p-6 text-muted">Ce Wrap ne peut pas être modifié depuis votre compte.</p>;
   }
   const id = typeof wrap === "string" ? wrap : "";

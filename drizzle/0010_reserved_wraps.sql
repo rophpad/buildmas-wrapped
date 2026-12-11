@@ -1,0 +1,1 @@
+ALTER TABLE "business_accounts" ADD COLUMN "reserved_wraps" text[] DEFAULT '{}'::text[] NOT NULL;

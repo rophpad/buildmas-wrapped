@@ -42,7 +42,7 @@ export async function createLinkAction(_state: FormState, formData: FormData): P
   const kind = text(formData, "kind", 60);
   if (!title) return { error: "Donnez un nom à ce lien (par exemple : DevFest Lomé 2026)." };
   const custom = kind.startsWith("custom:") ? await customWrapOf(user.id, kind.slice(7)) : null;
-  if (custom ? custom.status !== "published" : !linkKindsFor(user.email).some((k) => k.kind === kind)) return { error: "Choisissez un Wrap." };
+  if (custom ? custom.status !== "published" : !linkKindsFor(business).some((k) => k.kind === kind)) return { error: "Choisissez un Wrap." };
   await createLink(user.id, title, kind, formData.get("listed") === "on");
   refresh();
   return { success: "Lien créé." };
@@ -134,7 +134,7 @@ export async function saveBuilderAction(_state: FormState, formData: FormData): 
   // « Mon DevFest » is edited only by its owners, and each keeps one version of it.
   let target = existing;
   if (draft.base === "devfest") {
-    if (!linkKindsFor(user.email).some((k) => k.kind === "devfest")) return { error: "Ce Wrap ne peut pas être modifié depuis votre compte." };
+    if (!linkKindsFor(business).some((k) => k.kind === "devfest")) return { error: "Ce Wrap ne peut pas être modifié depuis votre compte." };
     target = existing ?? (await devfestVersionOf(user.id));
     if (target && target.draft?.base !== "devfest") return { error: "Ce Wrap est introuvable." };
   } else if (existing?.draft?.base) return { error: "Ce Wrap est introuvable." };

@@ -71,6 +71,13 @@
       "when": 1796996847743,
       "tag": "0009_builder_wraps",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797000506275,
+      "tag": "0010_reserved_wraps",
+      "breakpoints": true
     }
   ]
 }

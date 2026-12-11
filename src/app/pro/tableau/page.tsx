@@ -140,7 +140,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Record<string
   // « Mon DevFest » for its owners: the team's wrap, or their own version of it (one at most), shown apart.
   const devfestVersion = all.find((c) => c.draft?.base === "devfest");
   const customs = all.filter((c) => c.draft?.base !== "devfest");
-  const catalogue = business ? linkKindsFor(user.email) : [];
+  const catalogue = business ? linkKindsFor(business) : [];
   const ownsDevfest = catalogue.some((k) => k.kind === "devfest");
   const devfestTitle = devfestVersion?.definition?.title ?? catalogue.find((k) => k.kind === "devfest")?.title ?? "Mon DevFest";
   const published = customs.filter((c) => c.status === "published" && c.definition);

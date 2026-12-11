@@ -159,16 +159,12 @@ export async function wrapsUsed(ownerId: string) {
 export const LINK_KINDS: { kind: string; title: string }[] = EVENT_WRAPS.map((entry) => ({ kind: entry.type as string, title: entry.title }));
 
 /**
- * The event wraps this account may open a new link to. « Mon DevFest » was
- * made for one organiser: it is offered only to the e-mails in DEVFEST_OWNERS
- * (separated by commas). Links made before keep working for everyone.
+ * The prepared wraps this business may make links to. « Mon DevFest » was made
+ * for one organiser: it is offered only to the businesses whose
+ * reserved_wraps (in the database) list it. Links made before keep working.
  */
-export function linkKindsFor(email: string) {
-  const owners = (process.env.DEVFEST_OWNERS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return LINK_KINDS.filter((k) => k.kind !== "devfest" || owners.includes(email.toLowerCase()));
+export function linkKindsFor(business: Pick<Business, "reservedWraps"> | null | undefined) {
+  return LINK_KINDS.filter((k) => k.kind !== "devfest" || !!business?.reservedWraps?.includes(k.kind));
 }
 
 export function newSlug() {

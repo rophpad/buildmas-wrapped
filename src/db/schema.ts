@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { ExportFormat } from "@/lib/pricing";
 import type { BuilderDraft } from "@/lib/wrap/builder";
@@ -117,6 +118,8 @@ export const businessAccounts = pgTable("business_accounts", {
   planUntil: timestamp("plan_until", { withTimezone: true }),
   /** When the pass's last reminder e-mail was sent, so it goes once per pass. */
   remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  /** The prepared wraps made for this business only (e.g. "devfest"): it sees them, edits them and makes links to them. Set in the database. */
+  reservedWraps: text("reserved_wraps").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
