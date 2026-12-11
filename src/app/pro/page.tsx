@@ -31,7 +31,7 @@ export default function ProPage() {
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-14">
         <section className="text-center">
           <p className="pill mx-auto bg-brand-soft text-brand-deep">WrapCraft Pro</p>
-          <h1 className="display mx-auto mt-5 max-w-3xl text-5xl sm:text-7xl">Votre public fait son Wrap. Votre événement est partout.</h1>
+          <h1 className="display mx-auto mt-5 max-w-4xl text-5xl sm:text-7xl">Votre public fait son Wrap. Votre événement est partout.</h1>
           <p className="mx-auto mt-5 max-w-xl text-lg text-muted">Un lien, un QR code. Chacun répond à quelques questions drôles, obtient son Wrap en entier, et le partage. C&apos;est vous qui l&apos;offrez.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/paiement?pass=business" className="btn btn-primary py-3 text-base">

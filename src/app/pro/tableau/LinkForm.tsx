@@ -6,7 +6,7 @@ import type { FormState } from "@/lib/server/validation";
 import { createLinkAction } from "../actions";
 
 /** A new private link: a name for the business, and the wrap it opens. */
-export function LinkForm({ kinds }: { kinds: { kind: string; title: string; group: string }[] }) {
+export function LinkForm({ kinds, defaultKind }: { kinds: { kind: string; title: string; group: string }[]; defaultKind?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLinkAction, null);
   const groups = [...new Set(kinds.map((k) => k.group))];
   return (
@@ -17,7 +17,7 @@ export function LinkForm({ kinds }: { kinds: { kind: string; title: string; grou
       </label>
       <label>
         <span className="text-sm font-semibold">Wrap</span>
-        <select name="kind" defaultValue={kinds[0]?.kind} className="field mt-1.5">
+        <select name="kind" defaultValue={kinds.some((k) => k.kind === defaultKind) ? defaultKind : kinds[0]?.kind} className="field mt-1.5">
           {groups.map((group) => (
             <optgroup key={group} label={group}>
               {kinds

@@ -20,10 +20,14 @@ async function shrink(file: File) {
   return canvas.toDataURL("image/png");
 }
 
-/** A logo picker for forms: its value goes in a hidden field named `name`. */
-export function LogoInput({ name, initial = "" }: { name: string; initial?: string }) {
+/** A logo picker for forms: its value goes in a hidden field named `name`, and to `onChange` when given. */
+export function LogoInput({ name, initial = "", onChange }: { name: string; initial?: string; onChange?: (url: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState(initial);
+  const [url, setLogo] = useState(initial);
+  const setUrl = (value: string) => {
+    setLogo(value);
+    onChange?.(value);
+  };
   const [failed, setFailed] = useState(false);
   return (
     <div className="flex items-center gap-3">

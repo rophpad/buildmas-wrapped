@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Coins, CreditCard, Inbox, LayoutDashboard, Link2, LogOut, Menu, Ticket, Users, X } from "lucide-react";
+import { ArrowUpRight, Coins, CreditCard, Inbox, LayoutDashboard, Link2, ListChecks, LogOut, Menu, Ticket, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,6 +22,7 @@ const GROUPS = [
     items: [
       { href: "/admin/organisateurs", label: "Organisateurs", icon: Ticket },
       { href: "/admin/demandes", label: "Demandes", icon: Inbox, badge: "requests" as const },
+      { href: "/admin/questions", label: "Banque de questions", icon: ListChecks },
     ],
   },
   { title: "Contenu", items: [{ href: "/admin/wraps", label: "Liens partagés", icon: Link2 }] },

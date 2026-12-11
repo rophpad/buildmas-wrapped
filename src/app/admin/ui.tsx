@@ -45,7 +45,7 @@ export const useToast = () => useContext(ToastContext);
 const ModalContext = createContext<() => void>(() => {});
 
 /** A button that opens a dialog. What is inside can close it with useCloseModal (a ModalForm does it on success). */
-export function Modal({ trigger, triggerClassName = btn.secondary, title, description, children, size = "md" }: { trigger: React.ReactNode; triggerClassName?: string; title: string; description?: React.ReactNode; children: React.ReactNode; size?: "md" | "lg" }) {
+export function Modal({ trigger, triggerClassName = btn.secondary, title, description, children, size = "md" }: { trigger: React.ReactNode; triggerClassName?: string; title: string; description?: React.ReactNode; children: React.ReactNode; size?: "md" | "lg" | "xl" }) {
   const ref = useRef<HTMLDialogElement>(null);
   // The content is mounted only while open, so its form starts empty each time.
   const [open, setOpen] = useState(false);
@@ -67,7 +67,7 @@ export function Modal({ trigger, triggerClassName = btn.secondary, title, descri
         onClose={() => setOpen(false)}
         // A click on the backdrop (the dialog itself, outside its panel) closes it.
         onClick={(event) => event.target === ref.current && close()}
-        className={`admin-modal m-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 text-ink shadow-float ${size === "lg" ? "max-w-2xl" : "max-w-md"}`}
+        className={`admin-modal m-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 text-left text-ink shadow-float ${size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-md"}`}
       >
         {open && (
           <div className="p-6">

@@ -10,7 +10,9 @@ import { sendCustomWrapEmail } from "@/lib/server/email";
 import { createMagicLink } from "@/lib/server/magic-link";
 import { accountUser, syncPayment } from "@/lib/server/payments";
 import type { FormState } from "@/lib/server/validation";
-import { definitionProblem, type QuizDefinition } from "@/lib/wrap/quiz";
+import { definitionProblem, type QuizDefinition, type QuizStep, stepProblem } from "@/lib/wrap/quiz";
+import { BANK_MAX_CHOICES, newQuestionKey } from "@/lib/wrap/bank";
+import { addBankQuestion, bankQuestion, deleteBankQuestion, moveBankQuestion, setBankDefault, updateBankQuestion } from "@/lib/server/bank";
 import { changeEmail, createUser, deleteUser, deleteWrap, giveCredits, removeCredits, renameBusiness, setLinkActiveAdmin, setWrapShared, userById } from "@/lib/server/admin";
 import { formatPrice } from "@/lib/format";
 
@@ -215,5 +217,80 @@ export async function linkActiveAdminAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!(await admin()) || !UUID.test(id)) return;
   await setLinkActiveAdmin(id, formData.get("active") === "1");
+  refresh();
+}
+
+/* ------------------------------------------------------------------ */
+/* Question bank                                                        */
+/* ------------------------------------------------------------------ */
+
+/** A bank question as typed in the editor: trimmed, with empty optional texts left out. */
+function cleanStep(raw: FormDataEntryValue | null, key: string): QuizStep | string {
+  let value: QuizStep;
+  try {
+    value = JSON.parse(typeof raw === "string" ? raw : "");
+  } catch {
+    return "La question n'a pas pu être lue.";
+  }
+  const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const step: QuizStep = {
+    key,
+    title: t(value?.title),
+    head: t(value?.head),
+    emoji: t(value?.emoji),
+    layout: value?.layout,
+    ...(t(value?.badge) ? { badge: t(value.badge) } : {}),
+    ...(value?.open ? { open: { placeholder: t(value.open.placeholder), line: t(value.open.line) } } : {}),
+    choices: (Array.isArray(value?.choices) ? value.choices : []).slice(0, BANK_MAX_CHOICES).map((c) => ({
+      id: t(c?.id),
+      label: t(c?.label),
+      word: t(c?.word) || t(c?.label),
+      line: t(c?.line),
+      ...(t(c?.emoji) ? { emoji: t(c.emoji) } : {}),
+      ...(t(c?.short) ? { short: t(c.short) } : {}),
+    })),
+  };
+  if (!step.title) return "Écrivez la question.";
+  if (!step.head) return "Écrivez le titre de la slide.";
+  if (!step.emoji) return "Choisissez un emoji.";
+  if (step.choices.some((c) => !c.label)) return "Une réponse est vide : remplissez-la ou retirez-la.";
+  if (!step.choices.length && !step.open) return "Ajoutez des réponses, ou acceptez une réponse libre.";
+  const problem = stepProblem(step);
+  return problem ? `${problem} (vérifiez les longueurs : 120 caractères pour la question, 90 pour une réponse)` : step;
+}
+
+/** Adds a question to the bank, or saves one (its key, under which answers are counted, never changes). */
+export async function saveBankQuestionAction(_state: FormState, formData: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: "Réservé à l'équipe." };
+  const id = String(formData.get("id") ?? "");
+  const existing = id ? await bankQuestion(id) : null;
+  if (id && !existing) return { error: "Question introuvable." };
+  const step = cleanStep(formData.get("step"), existing?.step.key ?? newQuestionKey());
+  if (typeof step === "string") return { error: step };
+  const inDefault = formData.get("inDefault") === "on";
+  if (existing) await updateBankQuestion(existing.id, step, inDefault);
+  else await addBankQuestion(step, inDefault);
+  refresh();
+  return { success: existing ? "Question enregistrée." : "Question ajoutée à la banque." };
+}
+
+export async function bankDefaultAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await setBankDefault(id, formData.get("inDefault") === "1");
+  refresh();
+}
+
+export async function bankMoveAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await moveBankQuestion(id, formData.get("direction") === "up" ? -1 : 1);
+  refresh();
+}
+
+export async function bankDeleteAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!(await admin()) || !UUID.test(id)) return;
+  await deleteBankQuestion(id);
   refresh();
 }

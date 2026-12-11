@@ -1,19 +1,22 @@
 "use client";
 
-import { Copy, LayoutGrid, LoaderCircle, PencilLine, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Copy, LayoutGrid, LoaderCircle, PencilLine, Plus, Ticket, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LazySlide } from "@/components/slide/LazySlide";
+import { formatDay } from "@/lib/format";
 import { fingerprint } from "@/lib/wrap/fingerprint";
 import { deleteLocalWrap, listLocalWraps, saveLocalWrap } from "@/lib/wrap/local-store";
 import { uid, type Wrap } from "@/lib/wrap/types";
 
 type ServerWrap = { id: string; title: string; type: string; updatedAt: string; slides: number };
-type Remote = { signedIn: boolean; email: string | null; credits: number; subscribed: boolean; subscribedUntil: string | null; wraps: ServerWrap[] };
+/** The account's WrapCraft Pro space, when it has one (even with the pass over, to renew it there). */
+type Pro = { name: string; active: boolean; until: string | null };
+type Remote = { signedIn: boolean; email: string | null; credits: number; subscribed: boolean; subscribedUntil: string | null; pro: Pro | null; wraps: ServerWrap[] };
 
 export function MyWraps() {
   const [local, setLocal] = useState<Wrap[] | null>(null);
-  const [remote, setRemote] = useState<Remote>({ signedIn: false, email: null, credits: 0, subscribed: false, subscribedUntil: null, wraps: [] });
+  const [remote, setRemote] = useState<Remote>({ signedIn: false, email: null, credits: 0, subscribed: false, subscribedUntil: null, pro: null, wraps: [] });
 
   async function refresh() {
     setLocal(await listLocalWraps());
@@ -60,6 +63,7 @@ export function MyWraps() {
 
   return (
     <>
+      {remote.pro && <ProSpace pro={remote.pro} />}
       {ids.length === 0 ? (
         <div className="mt-8 flex flex-col items-center rounded-2xl border-2 border-dashed border-line p-12 text-center">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-soft text-brand-deep">
@@ -103,6 +107,27 @@ export function MyWraps() {
         </ul>
       )}
     </>
+  );
+}
+
+/** The way into the Pro space, for an account that has one. */
+function ProSpace({ pro }: { pro: Pro }) {
+  const status = pro.active && pro.until ? `Pass actif jusqu'au ${formatDay(pro.until)}` : pro.until ? "Pass terminé : renouvelez-le pour rouvrir vos liens" : "Pass pas encore activé";
+  return (
+    <Link href="/pro/tableau" className="group mt-8 flex items-center gap-4 rounded-2xl bg-ink p-4 text-white transition-colors hover:bg-[#2a2759] sm:p-5">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand text-white">
+        <Ticket className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">Espace Pro{pro.name ? ` · ${pro.name}` : ""}</span>
+        <span className={`block truncate text-sm ${pro.active ? "text-white/70" : "text-sun"}`}>{status}</span>
+      </span>
+      <span className="hidden items-center gap-1.5 text-sm font-semibold sm:flex">
+        Ouvrir
+        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+      </span>
+      <ArrowRight className="h-5 w-5 shrink-0 sm:hidden" aria-hidden />
+    </Link>
   );
 }
 

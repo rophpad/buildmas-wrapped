@@ -320,6 +320,25 @@ export function draftDefinition(id: string, request: QuizRequest, year = new Dat
 const LAYOUTS = new Set(QUIZ_LAYOUTS.map((l) => l.id));
 const str = (value: unknown, max: number) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 
+/** What is wrong with one question of a quiz (or of the question bank), or null. */
+export function stepProblem(value: unknown): string | null {
+  if (!value || typeof value !== "object") return "Question vide.";
+  const q = value as QuizStep;
+  if (!str(q.key, 30) || q.key === "role") return `Question ${q.key ?? "?"} : clé manquante ou "role".`;
+  if (!str(q.title, 120) || !str(q.head, 120) || !str(q.emoji, 16)) return `Question ${q.key} : title, head et emoji sont requis.`;
+  if (!LAYOUTS.has(q.layout)) return `Question ${q.key} : layout inconnu (${[...LAYOUTS].join(", ")}).`;
+  if (q.open && (typeof q.open.placeholder !== "string" || typeof q.open.line !== "string")) return `Question ${q.key} : open demande placeholder et line.`;
+  if (q.badge !== undefined && typeof q.badge !== "string") return `Question ${q.key} : badge doit être un texte.`;
+  if (!Array.isArray(q.choices) || (!q.choices.length && !q.open)) return `Question ${q.key} : des réponses, ou une réponse libre.`;
+  const ids = new Set<string>();
+  for (const c of q.choices) {
+    if (!str(c?.id, 30) || c.id === "own" || ids.has(c.id)) return `Question ${q.key} : réponse sans id, en double ou "own".`;
+    ids.add(c.id);
+    if (!str(c.label, 90) || !str(c.word, 90) || typeof c.line !== "string") return `Question ${q.key}, réponse ${c.id} : label, word et line sont requis.`;
+  }
+  return null;
+}
+
 /** What is wrong with a quiz edited by hand, or null when it can be published. */
 export function definitionProblem(value: unknown): string | null {
   if (!value || typeof value !== "object") return "Ce n'est pas un objet.";
@@ -331,17 +350,10 @@ export function definitionProblem(value: unknown): string | null {
   if (!Array.isArray(d.questions) || d.questions.length < 1 || d.questions.length > 8) return "Il faut de 1 à 8 questions.";
   const keys = new Set<string>();
   for (const q of d.questions) {
-    if (!str(q.key, 30) || q.key === "role" || keys.has(q.key)) return `Question ${q.key ?? "?"} : clé manquante, en double ou "role".`;
+    if (keys.has(q?.key)) return `Question ${q.key} : clé en double.`;
+    const problem = stepProblem(q);
+    if (problem) return problem;
     keys.add(q.key);
-    if (!str(q.title, 120) || !str(q.head, 120) || !str(q.emoji, 16)) return `Question ${q.key} : title, head et emoji sont requis.`;
-    if (!LAYOUTS.has(q.layout)) return `Question ${q.key} : layout inconnu (${[...LAYOUTS].join(", ")}).`;
-    if (!Array.isArray(q.choices) || (!q.choices.length && !q.open)) return `Question ${q.key} : des réponses, ou une réponse libre.`;
-    const ids = new Set<string>();
-    for (const c of q.choices) {
-      if (!str(c.id, 30) || c.id === "own" || ids.has(c.id)) return `Question ${q.key} : réponse sans id, en double ou "own".`;
-      ids.add(c.id);
-      if (!str(c.label, 90) || !str(c.word, 90) || typeof c.line !== "string") return `Question ${q.key}, réponse ${c.id} : label, word et line sont requis.`;
-    }
   }
   if (d.profile && !keys.has(d.profile.key)) return "profile.key ne correspond à aucune question.";
   if (!str(d.fallback?.title, 60) || !str(d.fallback?.emoji, 16)) return "fallback : title et emoji sont requis.";

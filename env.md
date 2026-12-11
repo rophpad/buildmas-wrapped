@@ -37,6 +37,7 @@ There are no passwords. People who make a wrap from an organiser's link never si
 | `RESEND_API_KEY` | Resend API key. Without it, no sign-in codes or other e-mails go out. |
 | `EMAIL_FROM` | Sender on a domain verified in Resend, e.g. `WrapCraft <bonjour@yourdomain>`. |
 | `ADMIN_EMAILS` | The team's e-mails, separated by commas. They can open the admin pages at `/admin`: overview, accounts (create, change e-mail, add or remove credits, delete), the credit ledger, payments, shared wraps, Pro organisers (give 30 days, stop a pass, links, « À l'affiche ») and custom wrap requests. If empty in production, nobody can open them. |
+| `DEVFEST_OWNERS` | The e-mails, separated by commas, of the Pro accounts that may create links to « Mon DevFest » (made for one organiser). Other organisers create their own wrap or request one. Links made before keep working. |
 | `CRON_SECRET` | Any long random string. The daily job (`/api/cron/pass-reminders`) uses it. It stops passes whose Chariow sale had its access revoked after a refund, then e-mails organisers whose pass ends within 5 days. |
 
 ## Optional
@@ -56,7 +57,9 @@ These are not variables, but the features above don't work without them.
 1. **Migrations.** Run `npm run db:migrate` against the production database. It adds:
    - 0005: WrapCraft Pro;
    - 0006: sign-in codes;
-   - 0007: « À l'affiche » and the record of every pass.
+   - 0007: « À l'affiche » and the record of every pass;
+   - 0008: the question bank (`/admin/questions`), filled with the five « Mon DevFest » questions;
+   - 0009: wraps that organisers create themselves (`/pro/creer`).
 2. **Chariow prices.** Set each product's price in Chariow to match the tables above. The site shows the prices from `src/lib/pricing.ts`, but Chariow charges whatever is set on the product.
 3. **Daily cron.** Keep it enabled on Vercel (`vercel.json` already declares it), with `CRON_SECRET` set.
 4. **Chariow refunds.** After refunding a Pro subscription, revoke the buyer's access on that sale in Chariow. The daily job then stops the pass. To stop it at once, use "Arrêter le pass maintenant" on `/admin/organisateurs`.

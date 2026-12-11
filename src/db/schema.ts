@@ -1,6 +1,7 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { ExportFormat } from "@/lib/pricing";
-import type { QuizDefinition } from "@/lib/wrap/quiz";
+import type { BuilderDraft } from "@/lib/wrap/builder";
+import type { QuizDefinition, QuizStep } from "@/lib/wrap/quiz";
 import type { Wrap } from "@/lib/wrap/types";
 
 export const users = pgTable("users", {
@@ -175,15 +176,23 @@ export type CustomRequest = {
   notes: string;
 };
 
-/** A wrap made for one business: requested, then reviewed and published by an admin. */
+/**
+ * A wrap of one business. Either requested, then reviewed and published by an
+ * admin (origin "request"), or composed by the business itself from the
+ * question bank (origin "builder": published at once, its draft kept to edit it).
+ */
 export const customWraps = pgTable("custom_wraps", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerId: uuid("owner_id")
     .notNull()
     .references(() => businessAccounts.userId, { onDelete: "cascade" }),
+  /** request · builder */
+  origin: text("origin").notNull().default("request"),
   /** requested · published · rejected */
   status: text("status").notNull().default("requested"),
   request: jsonb("request").$type<CustomRequest>().notNull(),
+  /** A builder wrap as the business composed it: what its editor opens. */
+  draft: jsonb("draft").$type<BuilderDraft>(),
   definition: jsonb("definition").$type<QuizDefinition>(),
   /** A word to the business when the request is turned down. */
   reply: text("reply"),
@@ -220,3 +229,21 @@ export const linkAnswers = pgTable(
   },
   (table) => [primaryKey({ columns: [table.linkId, table.questionKey, table.optionId] })],
 );
+
+/**
+ * The question bank: questions written by the team, which a business picks
+ * from to compose its own wrap. `{event}` in a question's texts becomes the
+ * event's name. A wrap keeps a copy of the questions it was made from, so
+ * changing or deleting one here never changes a wrap already made.
+ */
+export const bankQuestions = pgTable("bank_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** The question as the quiz uses it. Its key never changes: answers are counted under it. */
+  step: jsonb("step").$type<QuizStep>().notNull(),
+  /** Order in the bank, and in the default wrap. */
+  position: integer("position").notNull().default(0),
+  /** Part of the ready-made wrap a business starts from. */
+  inDefault: boolean("in_default").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -4,6 +4,7 @@ import { businessAccounts, businessPasses, creditEvents, customWraps, type Custo
 import { BUSINESS_PASS } from "@/lib/pricing";
 import { EVENT_WRAPS } from "@/lib/wrap/catalogue";
 import { DEVFEST_DEFINITION } from "@/lib/wrap/devfest";
+import type { BuilderDraft } from "@/lib/wrap/builder";
 import type { QuizDefinition } from "@/lib/wrap/quiz";
 import { db } from "./db";
 import { devFallback } from "./dev";
@@ -157,6 +158,19 @@ export async function wrapsUsed(ownerId: string) {
  */
 export const LINK_KINDS: { kind: string; title: string }[] = EVENT_WRAPS.map((entry) => ({ kind: entry.type as string, title: entry.title }));
 
+/**
+ * The event wraps this account may open a new link to. « Mon DevFest » was
+ * made for one organiser: it is offered only to the e-mails in DEVFEST_OWNERS
+ * (separated by commas). Links made before keep working for everyone.
+ */
+export function linkKindsFor(email: string) {
+  const owners = (process.env.DEVFEST_OWNERS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return LINK_KINDS.filter((k) => k.kind !== "devfest" || owners.includes(email.toLowerCase()));
+}
+
 export function newSlug() {
   return randomBytes(8).toString("base64url");
 }
@@ -176,6 +190,26 @@ export async function setLinkListed(ownerId: string | null, linkId: string, list
 
 export async function ownerLinks(ownerId: string) {
   return db().select().from(links).where(eq(links.ownerId, ownerId)).orderBy(desc(links.createdAt));
+}
+
+/**
+ * Deletes a business's link, with its counts. The wraps made through it stay
+ * with the people who made them, and still count in the month's wraps.
+ */
+export async function deleteLink(ownerId: string, linkId: string) {
+  await db()
+    .delete(links)
+    .where(and(eq(links.id, linkId), eq(links.ownerId, ownerId)));
+}
+
+/** Deletes one of the business's wraps (or cancels its request), and the links that open it. */
+export async function deleteCustomWrap(ownerId: string, id: string) {
+  await db()
+    .delete(links)
+    .where(and(eq(links.ownerId, ownerId), eq(links.kind, `custom:${id}`)));
+  await db()
+    .delete(customWraps)
+    .where(and(eq(customWraps.id, id), eq(customWraps.ownerId, ownerId)));
 }
 
 export async function setLinkActive(ownerId: string, linkId: string, active: boolean) {
@@ -203,7 +237,7 @@ export async function linkState(link: LinkRow, business: Business): Promise<Link
 
 /** What a link opens: an event wrap, or a custom one (published, and the link owner's). Anything else: nothing. */
 export async function linkTarget(link: LinkRow): Promise<{ kind: "quiz"; definition: QuizDefinition } | null> {
-  if (link.kind === "devfest") return { kind: "quiz", definition: DEVFEST_DEFINITION };
+  if (link.kind === "devfest") return { kind: "quiz", definition: (await devfestVersionOf(link.ownerId))?.definition ?? DEVFEST_DEFINITION };
   if (link.kind.startsWith("custom:")) {
     const custom = await customWrapOf(link.ownerId, link.kind.slice(7));
     return custom?.status === "published" && custom.definition ? { kind: "quiz", definition: custom.definition } : null;
@@ -360,6 +394,63 @@ export async function customWrapsOf(ownerId: string) {
   return db().select().from(customWraps).where(eq(customWraps.ownerId, ownerId)).orderBy(desc(customWraps.createdAt));
 }
 
+/** Adds a wrap the business composed in the builder (published at once), or saves it again. Returns its id. */
+export async function saveBuilderWrap(ownerId: string, id: string | null, draft: BuilderDraft, definition: (id: string) => QuizDefinition) {
+  const request: CustomRequest = {
+    event: draft.event,
+    questions: draft.questions.map((q) => ({ title: q.title, answers: q.choices.map((c) => c.label), open: !!q.open })),
+    colors: [...draft.colors],
+    logoUrl: draft.logo,
+    notes: "",
+  };
+  if (id) {
+    await db()
+      .update(customWraps)
+      .set({ draft, request, definition: definition(id) })
+      .where(and(eq(customWraps.id, id), eq(customWraps.ownerId, ownerId), eq(customWraps.origin, "builder")));
+    return id;
+  }
+  await ensureBusiness(ownerId);
+  const newId = crypto.randomUUID();
+  await db().insert(customWraps).values({ id: newId, ownerId, origin: "builder", status: "published", publishedAt: new Date(), draft, request, definition: definition(newId) });
+  return newId;
+}
+
+/** The business's own version of « Mon DevFest », when it made one: its DevFest links open it. */
+export async function devfestVersionOf(ownerId: string) {
+  const [row] = await db()
+    .select()
+    .from(customWraps)
+    .where(and(eq(customWraps.ownerId, ownerId), eq(customWraps.origin, "builder"), sql`${customWraps.draft}->>'base' = 'devfest'`))
+    .orderBy(asc(customWraps.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The kind of link that opens this wrap: "devfest" for the business's DevFest, "custom:{id}" otherwise. */
+export function kindOf(wrap: Pick<CustomWrapRow, "id" | "draft">) {
+  return wrap.draft?.base === "devfest" ? "devfest" : `custom:${wrap.id}`;
+}
+
+/**
+ * Whether people already answered this wrap's quiz through one of the
+ * business's links (of this kind): its questions then stay as they are, so
+ * its counts keep meaning what they say.
+ */
+export async function wrapAnswered(ownerId: string, kind: string) {
+  const [answered] = await db()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(linkAnswers)
+    .innerJoin(links, eq(links.id, linkAnswers.linkId))
+    .where(and(eq(links.ownerId, ownerId), eq(links.kind, kind), gt(linkAnswers.count, 0)));
+  const [made] = await db()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(linkCounts)
+    .innerJoin(links, eq(links.id, linkCounts.linkId))
+    .where(and(eq(links.ownerId, ownerId), eq(links.kind, kind), gt(linkCounts.created, 0)));
+  return (answered?.n ?? 0) + (made?.n ?? 0) > 0;
+}
+
 export async function customWrapOf(ownerId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [row] = await db()
@@ -392,6 +483,7 @@ export async function allCustomWraps() {
     .from(customWraps)
     .innerJoin(businessAccounts, eq(businessAccounts.userId, customWraps.ownerId))
     .innerJoin(users, eq(users.id, customWraps.ownerId))
+    .where(eq(customWraps.origin, "request"))
     .orderBy(sql`${customWraps.status} = 'requested' desc`, asc(customWraps.createdAt));
 }
 
